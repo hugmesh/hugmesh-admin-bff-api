@@ -53,7 +53,7 @@ class MeshUserDirectoryServiceTest {
     }
 
     private static MeshUserRow row(String user, String localpart, String issuer) {
-        return new MeshUserRow("id-" + user, user, localpart, issuer);
+        return new MeshUserRow("id-" + user, user, localpart, issuer, "sub-" + user);
     }
 
     @Test
@@ -62,7 +62,7 @@ class MeshUserDirectoryServiceTest {
                 .thenReturn(Flux.just(row("alice", "alice", ISSUER_X)));
 
         StepVerifier.create(service.search(PrincipalDomain.forDomain("brandx"), "ali", 10))
-                .assertNext(list -> assertThat(list).containsExactly(new MeshUser("alice", "alice", "brandx", "member")))
+                .assertNext(list -> assertThat(list).containsExactly(new MeshUser("alice", "alice", "brandx", "member", "sub-alice")))
                 .verifyComplete();
 
         verify(repo).searchInIssuers(eq(Set.of(ISSUER_X)), eq("%ali%"), eq("ali%"), eq(10));
@@ -131,7 +131,7 @@ class MeshUserDirectoryServiceTest {
                 .thenReturn(Flux.just(row("old", "old", null)));
 
         StepVerifier.create(service.search(PrincipalDomain.forDomain("brandx"), "ol", 10))
-                .assertNext(list -> assertThat(list).containsExactly(new MeshUser("old", "old", null, "member")))
+                .assertNext(list -> assertThat(list).containsExactly(new MeshUser("old", "old", null, "member", "sub-old")))
                 .verifyComplete();
 
         verify(repo, never()).searchInIssuers(anyCollection(), anyString(), anyString(), anyInt());
@@ -141,9 +141,10 @@ class MeshUserDirectoryServiceTest {
     void a_row_carries_no_email_or_invite_handle() {
         // The projection and the DTO simply have no such field: guard that this stays true.
         assertThat(MeshUser.class.getRecordComponents()).extracting(c -> c.getName())
-                .containsExactly("username", "matrixLocalpart", "domain", "roleGroup");
+                .containsExactly("username", "matrixLocalpart", "domain", "roleGroup", "subject");
         assertThat(MeshUserRow.class.getRecordComponents()).extracting(c -> c.getName())
                 .doesNotContain("handle", "email");
+        assertThat(MeshUserRow.class.getRecordComponents()).extracting(c -> c.getName()).contains("casdoorSub");
     }
 
     // ════════════════════════ staff tier + exact-name lookup ══════════════════════
@@ -190,5 +191,14 @@ class MeshUserDirectoryServiceTest {
         StepVerifier.create(service.lookup(PrincipalDomain.forDomain("brandx"), many)).expectNextCount(1).verifyComplete();
 
         verify(repo).lookupInIssuers(any(), eq(many.subList(0, MeshUserDirectoryService.MAX_LOOKUP)));
+    }
+
+    @Test
+    void the_row_carries_the_casdoor_subject_the_grant_rules_key_on() {
+        when(repo.searchInIssuers(anyCollection(), anyString(), anyString(), anyInt()))
+                .thenReturn(Flux.just(row("alice", "alice", ISSUER_X)));
+        StepVerifier.create(service.search(PrincipalDomain.forDomain("brandx"), "ali", 10))
+                .assertNext(list -> assertThat(list).extracting(MeshUser::subject).containsExactly("sub-alice"))
+                .verifyComplete();
     }
 }

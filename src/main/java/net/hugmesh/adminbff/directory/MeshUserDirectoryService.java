@@ -110,7 +110,8 @@ public class MeshUserDirectoryService {
 
     private MeshUser toUser(MeshUserRow row, Map<String, String> tierByName) {
         String domain = row.accountIssuer() == null ? null : domains.domainOf(row.accountIssuer());
-        return new MeshUser(row.casdoorUsername(), row.localpart(), domain, RoleTierResolver.tierOf(tierByName, row.casdoorUsername()));
+        return new MeshUser(row.casdoorUsername(), row.localpart(), domain,
+                RoleTierResolver.tierOf(tierByName, row.casdoorUsername()), row.casdoorSub());
     }
 
     /** Escape the LIKE metacharacters so a typed {@code %} or {@code _} matches itself. */

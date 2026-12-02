@@ -24,7 +24,7 @@ public interface MeshUserDirectoryRepository extends ReactiveCrudRepository<Mesh
             + "OR LOWER(COALESCE(localpart, '')) LIKE :prefix ESCAPE '\\' THEN 0 ELSE 1 END, casdoor_username LIMIT :limit";
 
     /** A scoped caller: only accounts stamped with one of the caller's own domain's issuers. */
-    @Query("SELECT id, casdoor_username, localpart, account_issuer FROM account WHERE " + VISIBLE
+    @Query("SELECT id, casdoor_username, localpart, account_issuer, casdoor_sub FROM account WHERE " + VISIBLE
             + "AND account_issuer IN (:issuers) " + ORDER)
     Flux<MeshUserRow> searchInIssuers(@Param("issuers") Collection<String> issuers,
                                       @Param("contains") String contains,
@@ -32,7 +32,7 @@ public interface MeshUserDirectoryRepository extends ReactiveCrudRepository<Mesh
                                       @Param("limit") int limit);
 
     /** Single-issuer deployments stamp nothing on older rows: those belong to the one domain. */
-    @Query("SELECT id, casdoor_username, localpart, account_issuer FROM account WHERE " + VISIBLE
+    @Query("SELECT id, casdoor_username, localpart, account_issuer, casdoor_sub FROM account WHERE " + VISIBLE
             + "AND (account_issuer IN (:issuers) OR account_issuer IS NULL) " + ORDER)
     Flux<MeshUserRow> searchInIssuersOrUnstamped(@Param("issuers") Collection<String> issuers,
                                                  @Param("contains") String contains,
@@ -40,7 +40,7 @@ public interface MeshUserDirectoryRepository extends ReactiveCrudRepository<Mesh
                                                  @Param("limit") int limit);
 
     /** SUPERADMIN only: every domain. */
-    @Query("SELECT id, casdoor_username, localpart, account_issuer FROM account WHERE " + VISIBLE + ORDER)
+    @Query("SELECT id, casdoor_username, localpart, account_issuer, casdoor_sub FROM account WHERE " + VISIBLE + ORDER)
     Flux<MeshUserRow> searchAll(@Param("contains") String contains,
                                 @Param("prefix") String prefix,
                                 @Param("limit") int limit);
@@ -48,15 +48,15 @@ public interface MeshUserDirectoryRepository extends ReactiveCrudRepository<Mesh
     String LOOKUP = "registration_complete = TRUE AND casdoor_username IN (:names) ";
 
     /** Exact-name lookup (a panel labelling people it already has), scoped like {@link #searchInIssuers}. */
-    @Query("SELECT id, casdoor_username, localpart, account_issuer FROM account WHERE " + LOOKUP
+    @Query("SELECT id, casdoor_username, localpart, account_issuer, casdoor_sub FROM account WHERE " + LOOKUP
             + "AND account_issuer IN (:issuers) ORDER BY casdoor_username")
     Flux<MeshUserRow> lookupInIssuers(@Param("issuers") Collection<String> issuers, @Param("names") Collection<String> names);
 
-    @Query("SELECT id, casdoor_username, localpart, account_issuer FROM account WHERE " + LOOKUP
+    @Query("SELECT id, casdoor_username, localpart, account_issuer, casdoor_sub FROM account WHERE " + LOOKUP
             + "AND (account_issuer IN (:issuers) OR account_issuer IS NULL) ORDER BY casdoor_username")
     Flux<MeshUserRow> lookupInIssuersOrUnstamped(@Param("issuers") Collection<String> issuers, @Param("names") Collection<String> names);
 
     /** SUPERADMIN only: every domain. */
-    @Query("SELECT id, casdoor_username, localpart, account_issuer FROM account WHERE " + LOOKUP + "ORDER BY casdoor_username")
+    @Query("SELECT id, casdoor_username, localpart, account_issuer, casdoor_sub FROM account WHERE " + LOOKUP + "ORDER BY casdoor_username")
     Flux<MeshUserRow> lookupAll(@Param("names") Collection<String> names);
 }

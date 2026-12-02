@@ -15,6 +15,8 @@ package net.hugmesh.adminbff.directory;
  *                        for an account that has not been given one yet
  * @param domain the brand/domain the account belongs to
  * @param roleGroup the PUBLIC staff tier: superadmin, admin, moderator or member (never the raw role list)
+ * @param subject the Casdoor subject id, what access-grant rules key on. An opaque id, returned here for the user BFF,
+ *                which passes it on ONLY to callers who manage grants and nulls it for everyone else
  */
-public record MeshUser(String username, String matrixLocalpart, String domain, String roleGroup) {
+public record MeshUser(String username, String matrixLocalpart, String domain, String roleGroup, String subject) {
 }
