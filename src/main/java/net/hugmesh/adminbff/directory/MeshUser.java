@@ -15,11 +15,6 @@ package net.hugmesh.adminbff.directory;
  *                        for an account that has not been given one yet
  * @param domain the brand/domain the account belongs to
  * @param roleGroup the PUBLIC staff tier: superadmin, admin, moderator or member (never the raw role list)
- * @param identity {@code provider:handle} (e.g. google:alice@example.org), what the wiki, tube and owncast grants key on.
- *                 It contains the invite handle (an e-mail address), so it is returned here for the user BFF ONLY, which
- *                 passes it on to callers who manage grants and nulls it for everyone else
- * @param subject the Casdoor subject id, what access-grant rules key on. An opaque id, returned here for the user BFF,
- *                which passes it on ONLY to callers who manage grants and nulls it for everyone else
  */
-public record MeshUser(String username, String matrixLocalpart, String domain, String roleGroup, String subject, String identity) {
+public record MeshUser(String username, String matrixLocalpart, String domain, String roleGroup) {
 }

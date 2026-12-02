@@ -13756,12 +13756,6 @@
           },
           "roleGroup" : {
             "type" : "string"
-          },
-          "subject" : {
-            "type" : "string"
-          },
-          "identity" : {
-            "type" : "string"
           }
         }
       },
