@@ -5,8 +5,10 @@ import reactor.core.publisher.Mono;
 import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.security.PrincipalDomain;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -33,12 +35,17 @@ public class MeshUserDirectoryService {
     /** Hard cap on rows, whatever the caller asks for. */
     public static final int MAX_LIMIT = 25;
 
+    /** Most names one lookup may carry. */
+    public static final int MAX_LOOKUP = 50;
+
     private final MeshUserDirectoryRepository repo;
     private final DomainRegistry domains;
+    private final RoleTierResolver tiers;
 
-    public MeshUserDirectoryService(MeshUserDirectoryRepository repo, DomainRegistry domains) {
+    public MeshUserDirectoryService(MeshUserDirectoryRepository repo, DomainRegistry domains, RoleTierResolver tiers) {
         this.repo = repo;
         this.domains = domains;
+        this.tiers = tiers;
     }
 
     public Mono<List<MeshUser>> search(PrincipalDomain scope, String query, int limit) {
@@ -53,23 +60,57 @@ public class MeshUserDirectoryService {
         PrincipalDomain effective = scope == null ? PrincipalDomain.forDomain(PrincipalDomain.NO_DOMAIN) : scope;
 
         if (effective.superadmin()) {
-            return repo.searchAll(contains, prefix, cap).map(this::toUser).collectList();
+            return withTiers(repo.searchAll(contains, prefix, cap).collectList());
         }
-        Set<String> issuers = domains.trustedIssuers().stream()
-                .filter(i -> effective.domain().equals(domains.domainOf(i)))
-                .collect(Collectors.toUnmodifiableSet());
+        Set<String> issuers = issuersOf(effective);
         if (issuers.isEmpty()) {
             return Mono.just(List.of());
         }
         var rows = domains.isMultiIssuer()
                 ? repo.searchInIssuers(issuers, contains, prefix, cap)
                 : repo.searchInIssuersOrUnstamped(issuers, contains, prefix, cap);
-        return rows.map(this::toUser).collectList();
+        return withTiers(rows.collectList());
     }
 
-    private MeshUser toUser(MeshUserRow row) {
+    /**
+     * Label people the caller already has (a friends list) by exact Casdoor username: the same scope, the
+     * same fail-closed rules, the same row shape as {@link #search}. At most {@link #MAX_LOOKUP} distinct
+     * non-blank names are read; the rest are ignored.
+     */
+    public Mono<List<MeshUser>> lookup(PrincipalDomain scope, List<String> names) {
+        List<String> wanted = names == null ? List.of() : names.stream()
+                .filter(n -> n != null && !n.isBlank()).map(String::trim)
+                .collect(Collectors.toCollection(LinkedHashSet::new)).stream().limit(MAX_LOOKUP).toList();
+        if (wanted.isEmpty()) {
+            return Mono.just(List.of());
+        }
+        PrincipalDomain effective = scope == null ? PrincipalDomain.forDomain(PrincipalDomain.NO_DOMAIN) : scope;
+        if (effective.superadmin()) {
+            return withTiers(repo.lookupAll(wanted).collectList());
+        }
+        Set<String> issuers = issuersOf(effective);
+        if (issuers.isEmpty()) {
+            return Mono.just(List.of());
+        }
+        var rows = domains.isMultiIssuer()
+                ? repo.lookupInIssuers(issuers, wanted)
+                : repo.lookupInIssuersOrUnstamped(issuers, wanted);
+        return withTiers(rows.collectList());
+    }
+
+    private Set<String> issuersOf(PrincipalDomain scope) {
+        return domains.trustedIssuers().stream()
+                .filter(i -> scope.domain().equals(domains.domainOf(i)))
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
+    private Mono<List<MeshUser>> withTiers(Mono<List<MeshUserRow>> rows) {
+        return Mono.zip(rows, tiers.tiers()).map(t -> t.getT1().stream().map(r -> toUser(r, t.getT2())).toList());
+    }
+
+    private MeshUser toUser(MeshUserRow row, Map<String, String> tierByName) {
         String domain = row.accountIssuer() == null ? null : domains.domainOf(row.accountIssuer());
-        return new MeshUser(row.casdoorUsername(), row.localpart(), domain);
+        return new MeshUser(row.casdoorUsername(), row.localpart(), domain, RoleTierResolver.tierOf(tierByName, row.casdoorUsername()));
     }
 
     /** Escape the LIKE metacharacters so a typed {@code %} or {@code _} matches itself. */

@@ -3,10 +3,13 @@ package net.hugmesh.adminbff.directory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.security.PrincipalDomain;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +36,7 @@ class MeshUserDirectoryServiceTest {
 
     MeshUserDirectoryRepository repo;
     DomainRegistry domains;
+    RoleTierResolver tiers;
     MeshUserDirectoryService service;
 
     @BeforeEach
@@ -43,7 +47,9 @@ class MeshUserDirectoryServiceTest {
         when(domains.domainOf(ISSUER_X)).thenReturn("brandx");
         when(domains.domainOf(ISSUER_Y)).thenReturn("brandy");
         when(domains.isMultiIssuer()).thenReturn(true);
-        service = new MeshUserDirectoryService(repo, domains);
+        tiers = mock(RoleTierResolver.class);
+        when(tiers.tiers()).thenReturn(Mono.just(Map.of()));
+        service = new MeshUserDirectoryService(repo, domains, tiers);
     }
 
     private static MeshUserRow row(String user, String localpart, String issuer) {
@@ -56,7 +62,7 @@ class MeshUserDirectoryServiceTest {
                 .thenReturn(Flux.just(row("alice", "alice", ISSUER_X)));
 
         StepVerifier.create(service.search(PrincipalDomain.forDomain("brandx"), "ali", 10))
-                .assertNext(list -> assertThat(list).containsExactly(new MeshUser("alice", "alice", "brandx")))
+                .assertNext(list -> assertThat(list).containsExactly(new MeshUser("alice", "alice", "brandx", "member")))
                 .verifyComplete();
 
         verify(repo).searchInIssuers(eq(Set.of(ISSUER_X)), eq("%ali%"), eq("ali%"), eq(10));
@@ -125,7 +131,7 @@ class MeshUserDirectoryServiceTest {
                 .thenReturn(Flux.just(row("old", "old", null)));
 
         StepVerifier.create(service.search(PrincipalDomain.forDomain("brandx"), "ol", 10))
-                .assertNext(list -> assertThat(list).containsExactly(new MeshUser("old", "old", null)))
+                .assertNext(list -> assertThat(list).containsExactly(new MeshUser("old", "old", null, "member")))
                 .verifyComplete();
 
         verify(repo, never()).searchInIssuers(anyCollection(), anyString(), anyString(), anyInt());
@@ -135,8 +141,54 @@ class MeshUserDirectoryServiceTest {
     void a_row_carries_no_email_or_invite_handle() {
         // The projection and the DTO simply have no such field: guard that this stays true.
         assertThat(MeshUser.class.getRecordComponents()).extracting(c -> c.getName())
-                .containsExactly("username", "matrixLocalpart", "domain");
+                .containsExactly("username", "matrixLocalpart", "domain", "roleGroup");
         assertThat(MeshUserRow.class.getRecordComponents()).extracting(c -> c.getName())
                 .doesNotContain("handle", "email");
+    }
+
+    // ════════════════════════ staff tier + exact-name lookup ══════════════════════
+
+    @Test
+    void each_row_carries_the_public_staff_tier_and_everyone_else_is_a_member() {
+        when(tiers.tiers()).thenReturn(Mono.just(Map.of("alice", "admin", "zed", "superadmin")));
+        when(repo.searchInIssuers(anyCollection(), anyString(), anyString(), anyInt()))
+                .thenReturn(Flux.just(row("alice", "alice", ISSUER_X), row("alina", "alina", ISSUER_X)));
+
+        StepVerifier.create(service.search(PrincipalDomain.forDomain("brandx"), "ali", 10))
+                .assertNext(list -> assertThat(list).extracting(MeshUser::roleGroup).containsExactly("admin", "member"))
+                .verifyComplete();
+    }
+
+    @Test
+    void lookup_is_scoped_like_search_and_never_reaches_the_unscoped_finder_for_a_member() {
+        when(repo.lookupInIssuers(anyCollection(), anyCollection())).thenReturn(Flux.just(row("alice", "alice", ISSUER_X)));
+
+        StepVerifier.create(service.lookup(PrincipalDomain.forDomain("brandx"), List.of(" alice ", "alice", "", "bob")))
+                .assertNext(list -> assertThat(list).extracting(MeshUser::username).containsExactly("alice"))
+                .verifyComplete();
+
+        verify(repo).lookupInIssuers(eq(Set.of(ISSUER_X)), eq(List.of("alice", "bob")));
+        verify(repo, never()).lookupAll(anyCollection());
+    }
+
+    @Test
+    void only_a_superadmin_lookup_reaches_every_domain_and_an_empty_or_unscoped_one_reads_nothing() {
+        when(repo.lookupAll(anyCollection())).thenReturn(Flux.just(row("alina", null, ISSUER_Y)));
+        StepVerifier.create(service.lookup(PrincipalDomain.superadminFor("brandx"), List.of("alina")))
+                .assertNext(list -> assertThat(list).hasSize(1)).verifyComplete();
+
+        StepVerifier.create(service.lookup(PrincipalDomain.forDomain("brandx"), List.of())).assertNext(l -> assertThat(l).isEmpty()).verifyComplete();
+        StepVerifier.create(service.lookup(PrincipalDomain.forDomain("no-such-brand"), List.of("alice"))).assertNext(l -> assertThat(l).isEmpty()).verifyComplete();
+        verify(repo, never()).lookupInIssuers(anyCollection(), anyCollection());
+    }
+
+    @Test
+    void lookup_reads_at_most_the_cap_of_distinct_names() {
+        when(repo.lookupInIssuers(anyCollection(), anyCollection())).thenReturn(Flux.empty());
+        List<String> many = java.util.stream.IntStream.range(0, 80).mapToObj(i -> "u" + i).toList();
+
+        StepVerifier.create(service.lookup(PrincipalDomain.forDomain("brandx"), many)).expectNextCount(1).verifyComplete();
+
+        verify(repo).lookupInIssuers(any(), eq(many.subList(0, MeshUserDirectoryService.MAX_LOOKUP)));
     }
 }
