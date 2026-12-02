@@ -23,9 +23,6 @@ import java.util.Map;
  * it also carries domain-lock, suspension, MFA and operator markers that are nobody else's business.
  * Priority when someone holds several: superadmin, then admin, then moderator.
  *
- * <p>The primary source is the account's own stored roles ({@link #tierFromStored}); Casdoor's role membership, when the
- * admin client is enabled, can only RAISE a tier (it is fresher, but absent by default).
- *
  * <p>Fail-soft by design: with no Casdoor client (a Casdoor-less dev run) or on a read error everyone shows
  * as {@code member} rather than the directory failing; a failed read is not cached.
  */
@@ -81,41 +78,6 @@ public class RoleTierResolver {
                     log.debug("[directory] staff tiers unavailable: {}", e.toString());
                     return Mono.just(Map.of());
                 });
-    }
-
-    /**
-     * The tier an account's STORED roles (the {@code account.roles} CSV, refreshed at each sign-in) name, with no
-     * Casdoor read: {@code superadmin}, {@code admin}, {@code moderator}, else {@code member}. This is the primary
-     * source, because Casdoor's role membership needs the admin client, which ships dark.
-     */
-    public static String tierFromStored(String rolesCsv) {
-        String best = MEMBER;
-        if (rolesCsv == null) return best;
-        for (String raw : rolesCsv.split(",")) {
-            String r = raw.trim().toLowerCase(java.util.Locale.ROOT).replaceFirst("^role_", "");
-            String t = switch (r) {
-                case "superadmin" -> SUPERADMIN;
-                case "admin" -> ADMIN;
-                case "mod", "moderator" -> MODERATOR;
-                default -> MEMBER;
-            };
-            best = higher(best, t);
-        }
-        return best;
-    }
-
-    /** The more senior of two tiers (superadmin, admin, moderator, member). */
-    public static String higher(String a, String b) {
-        return rank(a) <= rank(b) ? a : b;
-    }
-
-    private static int rank(String tier) {
-        return switch (tier == null ? MEMBER : tier) {
-            case SUPERADMIN -> 0;
-            case ADMIN -> 1;
-            case MODERATOR -> 2;
-            default -> 3;
-        };
     }
 
     public static String tierOf(Map<String, String> tiers, String username) {
