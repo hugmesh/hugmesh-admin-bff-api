@@ -44,19 +44,4 @@ public interface MeshUserDirectoryRepository extends ReactiveCrudRepository<Mesh
     Flux<MeshUserRow> searchAll(@Param("contains") String contains,
                                 @Param("prefix") String prefix,
                                 @Param("limit") int limit);
-
-    String LOOKUP = "registration_complete = TRUE AND casdoor_username IN (:names) ";
-
-    /** Exact-name lookup (a panel labelling people it already has), scoped like {@link #searchInIssuers}. */
-    @Query("SELECT id, casdoor_username, localpart, account_issuer FROM account WHERE " + LOOKUP
-            + "AND account_issuer IN (:issuers) ORDER BY casdoor_username")
-    Flux<MeshUserRow> lookupInIssuers(@Param("issuers") Collection<String> issuers, @Param("names") Collection<String> names);
-
-    @Query("SELECT id, casdoor_username, localpart, account_issuer FROM account WHERE " + LOOKUP
-            + "AND (account_issuer IN (:issuers) OR account_issuer IS NULL) ORDER BY casdoor_username")
-    Flux<MeshUserRow> lookupInIssuersOrUnstamped(@Param("issuers") Collection<String> issuers, @Param("names") Collection<String> names);
-
-    /** SUPERADMIN only: every domain. */
-    @Query("SELECT id, casdoor_username, localpart, account_issuer FROM account WHERE " + LOOKUP + "ORDER BY casdoor_username")
-    Flux<MeshUserRow> lookupAll(@Param("names") Collection<String> names);
 }

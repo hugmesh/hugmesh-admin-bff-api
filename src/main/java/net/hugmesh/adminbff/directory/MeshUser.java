@@ -14,7 +14,6 @@ package net.hugmesh.adminbff.directory;
  * @param matrixLocalpart the Matrix localpart, i.e. the {@code name} of {@code @name:server}; null
  *                        for an account that has not been given one yet
  * @param domain the brand/domain the account belongs to
- * @param roleGroup the PUBLIC staff tier: superadmin, admin, moderator or member (never the raw role list)
  */
-public record MeshUser(String username, String matrixLocalpart, String domain, String roleGroup) {
+public record MeshUser(String username, String matrixLocalpart, String domain) {
 }
