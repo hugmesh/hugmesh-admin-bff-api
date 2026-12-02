@@ -6797,6 +6797,62 @@
         }
       }
     },
+    "/bff/internal/directory/lookup" : {
+      "get" : {
+        "tags" : [ "mesh-user-directory-internal-controller" ],
+        "summary" : "Look up mesh users by exact name",
+        "operationId" : "meshUserDirectoryInternalLookup",
+        "parameters" : [ {
+          "name" : "names",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "maxItems" : 50,
+            "minItems" : 0,
+            "type" : "array",
+            "items" : {
+              "maxLength" : 200,
+              "minLength" : 0,
+              "type" : "string"
+            },
+            "default" : [ ]
+          }
+        }, {
+          "name" : "domain",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "superadmin",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MeshUser"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/internal/device-storage-pools/export" : {
       "get" : {
         "tags" : [ "storage-pool-internal-export-controller" ],
@@ -13696,6 +13752,9 @@
             "type" : "string"
           },
           "domain" : {
+            "type" : "string"
+          },
+          "roleGroup" : {
             "type" : "string"
           }
         }
