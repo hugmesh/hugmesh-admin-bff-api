@@ -13759,6 +13759,9 @@
           },
           "subject" : {
             "type" : "string"
+          },
+          "identity" : {
+            "type" : "string"
           }
         }
       },
