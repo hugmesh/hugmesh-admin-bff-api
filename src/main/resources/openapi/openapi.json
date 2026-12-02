@@ -6735,68 +6735,6 @@
         }
       }
     },
-    "/bff/internal/directory/search" : {
-      "get" : {
-        "tags" : [ "mesh-user-directory-internal-controller" ],
-        "summary" : "Search mesh users",
-        "operationId" : "meshUserDirectoryInternalSearch",
-        "parameters" : [ {
-          "name" : "q",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "maxLength" : 200,
-            "minLength" : 0,
-            "type" : "string",
-            "default" : ""
-          }
-        }, {
-          "name" : "limit",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "maximum" : 25,
-            "minimum" : 1,
-            "type" : "integer",
-            "format" : "int32",
-            "default" : 10
-          }
-        }, {
-          "name" : "domain",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "maxLength" : 255,
-            "minLength" : 0,
-            "type" : "string",
-            "default" : ""
-          }
-        }, {
-          "name" : "superadmin",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "boolean",
-            "default" : false
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/MeshUser"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/internal/device-storage-pools/export" : {
       "get" : {
         "tags" : [ "storage-pool-internal-export-controller" ],
@@ -13683,20 +13621,6 @@
           },
           "signed" : {
             "type" : "boolean"
-          }
-        }
-      },
-      "MeshUser" : {
-        "type" : "object",
-        "properties" : {
-          "username" : {
-            "type" : "string"
-          },
-          "matrixLocalpart" : {
-            "type" : "string"
-          },
-          "domain" : {
-            "type" : "string"
           }
         }
       },
