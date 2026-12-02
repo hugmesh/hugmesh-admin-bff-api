@@ -887,8 +887,14 @@ public class AdminController {
         if (!EXTERNAL_CLIENT_ROLES.contains(roleName)) {
             return Mono.just(Map.of());
         }
-        PrincipalDomain scope = scope(auth);
-        if (scope.superadmin()) {
+        // allowlistScope, not scope: a person signed in through the platform's own session cookie (not a Casdoor
+        // JWT) has no resolvable principal, so scope() is NO_DOMAIN and NOT superadmin - a superadmin was refused and
+        // an admin was judged against a domain that has no row. The role decision below is the same one @PreAuthorize
+        // already made, read from the authorities, so it holds for either kind of sign-in.
+        PrincipalDomain scope = allowlistScope(auth);
+        boolean superadmin = scope.superadmin() || (auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_SUPERADMIN".equals(a.getAuthority())));
+        if (superadmin) {
             return Mono.just(Map.of());
         }
         return capabilities.isActive(scope.domain(), DomainCapability.EXTERNAL_CLIENT_GRANT)
