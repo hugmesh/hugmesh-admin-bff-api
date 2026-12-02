@@ -27,6 +27,7 @@ import net.hugmesh.adminbff.web.ValidationExceptionHandler;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.longThat;
 import static org.mockito.Mockito.never;
@@ -290,6 +291,45 @@ class AdminControllerRolesTest {
                 .exchange().expectStatus().isOk();
 
         verify(domainCapabilities, never()).isActive(anyString(), anyString());
+    }
+
+    /** A person signed in through the platform's own session cookie: the principal is NOT a Casdoor JWT. */
+    private WebTestClient asSessionSuperadmin() {
+        return web.mutateWith(org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers
+                .mockUser("magus").authorities("ROLE_USER", "ROLE_ADMIN", "ROLE_SUPERADMIN"));
+    }
+
+    private WebTestClient asSessionAdmin() {
+        return web.mutateWith(org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers
+                .mockUser("ada").authorities("ROLE_USER", "ROLE_ADMIN"));
+    }
+
+    @Test
+    void grantExternalClientRole_asSessionSuperadmin_bypassesTheGate() {
+        // Seen live: a superadmin signed in with the session cookie was answered 403 "not enabled for this
+        // domain ( no-domain)" because only a JWT principal carried the superadmin flag.
+        casdoorWritesSucceed();
+
+        asSessionSuperadmin().post().uri("/bff/admin/roles/ROLE_MASTODON_EXTERNAL_CLIENT/alice")
+                .exchange().expectStatus().isOk();
+
+        verify(domainCapabilities, never()).isActive(anyString(), anyString());
+    }
+
+    @Test
+    void grantExternalClientRole_asSessionAdmin_isStillGatedByTheCapability() {
+        // The bypass is for superadmins only: a session-signed-in admin is judged by the capability, never by
+        // the " no-domain" sentinel.
+        when(domainCapabilities.isActive(anyString(),
+                eq(net.hugmesh.adminbff.capability.DomainCapability.EXTERNAL_CLIENT_GRANT)))
+                .thenReturn(Mono.just(false));
+
+        asSessionAdmin().post().uri("/bff/admin/roles/ROLE_MATRIX_EXTERNAL_CLIENT/alice")
+                .exchange().expectStatus().isForbidden();
+
+        verify(domainCapabilities).isActive(argThat(d -> !" no-domain".equals(d)),
+                eq(net.hugmesh.adminbff.capability.DomainCapability.EXTERNAL_CLIENT_GRANT));
+        verify(casdoor, never()).addUserToRole(anyString(), anyString());
     }
 
     @Test
