@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,16 +42,5 @@ public class MeshUserDirectoryInternalController {
             @RequestParam(name = "superadmin", required = false, defaultValue = "false") boolean superadmin) {
         PrincipalDomain scope = superadmin ? PrincipalDomain.superadminFor(domain) : PrincipalDomain.forDomain(domain);
         return service.search(scope, q, limit);
-    }
-
-    @Operation(summary = "Look up mesh users by exact name", operationId = "meshUserDirectoryInternalLookup")
-    @GetMapping("/lookup")
-    public Mono<List<MeshUser>> lookup(
-            @RequestParam(name = "names", required = false, defaultValue = "") @NotNull
-            @Size(max = MeshUserDirectoryService.MAX_LOOKUP) List<@Size(max = 200) String> names,
-            @RequestParam(name = "domain", required = false, defaultValue = "") @Size(max = 255) String domain,
-            @RequestParam(name = "superadmin", required = false, defaultValue = "false") boolean superadmin) {
-        PrincipalDomain scope = superadmin ? PrincipalDomain.superadminFor(domain) : PrincipalDomain.forDomain(domain);
-        return service.lookup(scope, names);
     }
 }
