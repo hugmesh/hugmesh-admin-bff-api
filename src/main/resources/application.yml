@@ -362,10 +362,6 @@ imagegen:
     superdomain-suffix: "${IMAGEGEN_MESH_SUPERDOMAIN_SUFFIX:internal}"
 
 app:
-  # Bootstrap for default service roles for new members (Studio sets MEMBER_DEFAULT_ROLES=forum,matrix).
-  # Empty = off. Only fills an EMPTY policy; see MemberDefaultRolesSeeder.
-  member-defaults:
-    seed: ${MEMBER_DEFAULT_ROLES:}
   # Passwordless local-secrets login (contract v1) — the /bff/login/local endpoint.
   # SHIPS DARK: enabled=false => the LocalSecretVerifier bean is NOT created, so the
   # endpoint FAILS CLOSED (401 on every call) and there is NO local-login trust surface.
