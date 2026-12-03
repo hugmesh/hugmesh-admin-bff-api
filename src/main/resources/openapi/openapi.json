@@ -834,6 +834,58 @@
         }
       }
     },
+    "/bff/admin/member-defaults" : {
+      "get" : {
+        "tags" : [ "member-default-roles-controller" ],
+        "summary" : "Get member default roles",
+        "operationId" : "memberDefaultsGet",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "member-default-roles-controller" ],
+        "summary" : "Set member default roles",
+        "operationId" : "memberDefaultsSet",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/mastodon/appearance-default" : {
       "put" : {
         "tags" : [ "Mastodon appearance default admin" ],
@@ -4218,6 +4270,37 @@
           },
           "required" : true
         },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/member-defaults/apply-existing" : {
+      "post" : {
+        "tags" : [ "member-default-roles-controller" ],
+        "summary" : "Apply defaults to existing members",
+        "operationId" : "memberDefaultsApplyExisting",
+        "parameters" : [ {
+          "name" : "dryRun",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : true
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -10334,6 +10417,19 @@
           "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "SetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "roles" : {
+            "maxItems" : 20,
+            "minItems" : 0,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
