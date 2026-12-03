@@ -65,7 +65,12 @@ public class FederationPolicyService {
         Mono<Boolean> liveKnown = a.configured() ? a.live().map(x -> true).onErrorReturn(false) : Mono.just(false);
         return Mono.zip(store.rules(s.id()).collectList(), live, liveKnown, a.peers().onErrorReturn(List.of()),
                         a.relays().onErrorReturn(List.of()), a.enforcing().onErrorReturn(false))
-                .map(t -> {
+                .map(t -> overviewOf(s, a, t));
+    }
+
+    private static Map<String, Object> overviewOf(FedService s, FederationAdapter a,
+            reactor.util.function.Tuple6<List<FederationPolicyStore.Rule>, List<FederationAdapter.Live>, Boolean,
+                    List<String>, List<String>, Boolean> t) {
                     List<Map<String, Object>> rules = new ArrayList<>();
                     for (FederationPolicyStore.Rule r : t.getT1()) {
                         Map<String, Object> m = new LinkedHashMap<>();
@@ -109,7 +114,6 @@ public class FederationPolicyService {
                         out.put("note", "The service's policy engine is not switched on, so rules do nothing yet.");
                     }
                     return out;
-                });
     }
 
     /** Add (or re-apply) one rule. Returns the stored rule's status. */

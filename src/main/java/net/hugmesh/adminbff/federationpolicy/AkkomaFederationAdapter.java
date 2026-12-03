@@ -106,7 +106,26 @@ public class AkkomaFederationAdapter implements FederationAdapter {
 
     @Override
     public Mono<List<Live>> live() {
-        return config().map(root -> {
+        return config().map(AkkomaFederationAdapter::liveFrom);
+    }
+
+    @Override
+    public Mono<Boolean> enforcing() {
+        return config().map(AkkomaFederationAdapter::enforcingFrom).onErrorReturn(false);
+    }
+
+    @Override
+    public Mono<Outcome> apply(String kind, String domain, boolean add) {
+        if (!configured) {
+            return Mono.just(Outcome.failed("no Akkoma admin credential is configured for admin-bff"));
+        }
+        return config().flatMap(root -> applyTo(root, kind, domain, add)).onErrorResume(e -> {
+            log.warn("[federation] akkoma {} {} {} failed: {}", add ? "add" : "remove", kind, domain, e.toString());
+            return Mono.just(Outcome.failed(brief(e)));
+        });
+    }
+
+    private static List<Live> liveFrom(JsonNode root) {
             List<Live> out = new ArrayList<>();
             JsonNode simple = find(root, ":pleroma", ":mrf_simple");
             if (simple != null && simple.path("value").isArray()) {
@@ -119,12 +138,9 @@ public class AkkomaFederationAdapter implements FederationAdapter {
                 }
             }
             return out;
-        });
     }
 
-    @Override
-    public Mono<Boolean> enforcing() {
-        return config().map(root -> {
+    private static boolean enforcingFrom(JsonNode root) {
             JsonNode mrf = find(root, ":pleroma", ":mrf");
             if (mrf == null || !mrf.path("value").isArray()) {
                 return false;
@@ -145,15 +161,9 @@ public class AkkomaFederationAdapter implements FederationAdapter {
                 }
             }
             return false;
-        }).onErrorReturn(false);
     }
 
-    @Override
-    public Mono<Outcome> apply(String kind, String domain, boolean add) {
-        if (!configured) {
-            return Mono.just(Outcome.failed("no Akkoma admin credential is configured for admin-bff"));
-        }
-        return config().flatMap(root -> {
+    private Mono<Outcome> applyTo(JsonNode root, String kind, String domain, boolean add) {
             JsonNode simple = find(root, ":pleroma", ":mrf_simple");
             ArrayNode value = JSON.createArrayNode();
             boolean seen = false;
@@ -198,10 +208,6 @@ public class AkkomaFederationAdapter implements FederationAdapter {
                     .contentType(MediaType.APPLICATION_JSON).bodyValue(body)
                     .retrieve().toBodilessEntity().timeout(TIMEOUT)
                     .thenReturn(Outcome.applied());
-        }).onErrorResume(e -> {
-            log.warn("[federation] akkoma {} {} {} failed: {}", add ? "add" : "remove", kind, domain, e.toString());
-            return Mono.just(Outcome.failed(brief(e)));
-        });
     }
 
     private static ObjectNode tupleOf(String kind, ArrayNode list) {
