@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import net.hugmesh.adminbff.backingservices.BackingServiceStepUpGate;
 import net.hugmesh.adminbff.cloudbackup.BackupStepUpGate;
 import net.hugmesh.adminbff.desktop.terminal.DeviceTerminalStepUpGate;
+import net.hugmesh.adminbff.federationpolicy.FederationPolicyStepUpGate;
 import net.hugmesh.adminbff.golive.GoLiveStepUpGate;
 import net.hugmesh.adminbff.imagegen.ImageGenStepUpGate;
 import net.hugmesh.adminbff.meshtoken.MeshTokenStepUpGate;
@@ -67,6 +68,7 @@ class StepUpSignalContractTest {
             BackingServiceStepUpGate.STEP_UP_HEADER,
             BackupStepUpGate.STEP_UP_HEADER,
             DeviceTerminalStepUpGate.STEP_UP_HEADER,
+            FederationPolicyStepUpGate.STEP_UP_HEADER,
             GoLiveStepUpGate.STEP_UP_HEADER,
             ImageGenStepUpGate.STEP_UP_HEADER,
             MeshTokenStepUpGate.STEP_UP_HEADER,
@@ -101,8 +103,8 @@ class StepUpSignalContractTest {
     }
 
     @Test
-    void theEightFlavours_areAllDistinct() {
-        assertThat(VOCABULARY).doesNotHaveDuplicates().hasSize(9);
+    void theGateFlavours_areAllDistinct() {
+        assertThat(VOCABULARY).doesNotHaveDuplicates().hasSize(10);
     }
 
     // ── (1a) THE LITERALS. Deliberately hard-coded, not derived from the constants ──────
@@ -138,6 +140,7 @@ class StepUpSignalContractTest {
         assertThat(BackingServiceStepUpGate.STEP_UP_HEADER).isEqualTo("X-BackingServices-StepUp");
         assertThat(BackupStepUpGate.STEP_UP_HEADER).isEqualTo("X-Backup-StepUp");
         assertThat(DeviceTerminalStepUpGate.STEP_UP_HEADER).isEqualTo("X-Device-Terminal-StepUp");
+        assertThat(FederationPolicyStepUpGate.STEP_UP_HEADER).isEqualTo("X-FederationPolicy-StepUp");
         assertThat(GoLiveStepUpGate.STEP_UP_HEADER).isEqualTo("X-GoLive-StepUp");
         assertThat(ImageGenStepUpGate.STEP_UP_HEADER).isEqualTo("X-ImageGen-StepUp");
         assertThat(MeshTokenStepUpGate.STEP_UP_HEADER).isEqualTo("X-MeshToken-StepUp");

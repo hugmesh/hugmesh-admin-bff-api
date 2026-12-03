@@ -173,6 +173,7 @@ class StepUpEmissionSeamTest {
             "X-BackingServices-StepUp",
             "X-Backup-StepUp",
             "X-Device-Terminal-StepUp",
+            "X-FederationPolicy-StepUp",
             "X-GoLive-StepUp",
             "X-ImageGen-StepUp",
             "X-MeshToken-StepUp",
