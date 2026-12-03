@@ -127,6 +127,12 @@ public class OidcProviderRolesController {
             Authentication auth) {
         PrincipalDomain scope = PrincipalDomain.of(auth, domainRegistry);
         String providerKey = provider.toLowerCase();
+        if (net.hugmesh.adminbff.memberdefaults.MemberDefaultRolesService.LOCAL_KEY.equals(providerKey)) {
+            // 'local' is the "default service roles for new members" policy, which has a stricter
+            // allowlist and its own endpoint (/bff/admin/member-defaults): never writable here.
+            return Mono.error(ApiException.badRequest(
+                    "'local' is not an OIDC provider; use /bff/admin/member-defaults"));
+        }
         List<String> requested = body.roles() == null ? List.of() : body.roles();
         // SECURITY: reject reserved / bootstrap roles (superadmin + service roles) on this
         // indirect grant channel — the same boundary AdminController.grantRole enforces, which
