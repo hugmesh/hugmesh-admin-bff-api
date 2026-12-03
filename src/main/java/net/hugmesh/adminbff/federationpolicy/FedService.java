@@ -21,12 +21,12 @@ public enum FedService {
 
     FedService(String id, List<String> kinds, boolean relays) {
         this.id = id;
-        this.kinds = kinds;
+        this.kinds = List.copyOf(kinds);
         this.relays = relays;
     }
 
     public String id() { return id; }
-    public List<String> kinds() { return kinds; }
+    public List<String> kinds() { return List.copyOf(kinds); }
     public boolean supportsRelays() { return relays; }
 
     public static Optional<FedService> parse(String raw) {
