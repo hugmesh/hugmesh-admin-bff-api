@@ -750,4 +750,7 @@
       to derive. Additive, nullable columns on the 012 table; appended LAST.
     -->
     <include file="db/changelog/420-domain-registry-brand-title-headscale-url.xml"/>
+    <!-- 420 — per-domain "new Tor address" request counter (hugmesh-generator#652), carried
+         by the signed per-node Tor export. Appended LAST. -->
+    <include file="db/changelog/420-tor-onion-rotation.xml"/>
 </databaseChangeLog>
