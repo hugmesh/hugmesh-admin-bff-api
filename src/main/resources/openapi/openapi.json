@@ -918,72 +918,6 @@
         }
       }
     },
-    "/bff/admin/extension-pools/nodes/{node}/pools/{pool}" : {
-      "put" : {
-        "tags" : [ "extension-pool-controller" ],
-        "summary" : "Add a mesh-extension node to a pool",
-        "operationId" : "extensionPoolsAdd",
-        "parameters" : [ {
-          "name" : "node",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "pool",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ExtensionNode"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete" : {
-        "tags" : [ "extension-pool-controller" ],
-        "summary" : "Take a mesh-extension node out of a pool",
-        "operationId" : "extensionPoolsRemove",
-        "parameters" : [ {
-          "name" : "node",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "pool",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ExtensionNode"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/admin/egress-vpn/report" : {
       "put" : {
         "tags" : [ "egress-vpn-controller" ],
@@ -3480,45 +3414,6 @@
         }
       }
     },
-    "/bff/admin/tor/domains/{domain}/new-address" : {
-      "post" : {
-        "tags" : [ "tor-admin-controller" ],
-        "summary" : "Request a new onion address",
-        "operationId" : "torRequestNewAddress",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "maxLength" : 63,
-            "minLength" : 0,
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/TorNewAddressRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TorRotationResult"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/admin/test-reports/{id}/ingest" : {
       "post" : {
         "tags" : [ "test-reports-controller" ],
@@ -4835,6 +4730,250 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/ForumCategoryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/federation/{service}/rules" : {
+      "post" : {
+        "tags" : [ "federation-policy-controller" ],
+        "summary" : "Add an allow/block/limit rule for a remote server",
+        "operationId" : "federationAddRule",
+        "parameters" : [ {
+          "name" : "service",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-FederationPolicy-StepUp",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "bff_session",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/federation/{service}/rules/remove" : {
+      "post" : {
+        "tags" : [ "federation-policy-controller" ],
+        "summary" : "Remove a rule for a remote server",
+        "operationId" : "federationRemoveRule",
+        "parameters" : [ {
+          "name" : "service",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-FederationPolicy-StepUp",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "bff_session",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/federation/{service}/relays" : {
+      "post" : {
+        "tags" : [ "federation-policy-controller" ],
+        "summary" : "Follow a relay",
+        "operationId" : "federationAddRelay",
+        "parameters" : [ {
+          "name" : "service",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-FederationPolicy-StepUp",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "bff_session",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RelayRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/federation/{service}/relays/remove" : {
+      "post" : {
+        "tags" : [ "federation-policy-controller" ],
+        "summary" : "Unfollow a relay",
+        "operationId" : "federationRemoveRelay",
+        "parameters" : [ {
+          "name" : "service",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-FederationPolicy-StepUp",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "bff_session",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RelayRequest"
               }
             }
           },
@@ -8642,11 +8781,51 @@
         }
       }
     },
-    "/bff/admin/extension-pools" : {
+    "/bff/admin/federation/{service}" : {
       "get" : {
-        "tags" : [ "extension-pool-controller" ],
-        "summary" : "Mesh-extension nodes and their pools",
-        "operationId" : "extensionPoolsList",
+        "tags" : [ "federation-policy-controller" ],
+        "summary" : "Federation overview for one service (live state, rules with honest status, relays)",
+        "operationId" : "federationOverview",
+        "parameters" : [ {
+          "name" : "service",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/federation/audit" : {
+      "get" : {
+        "tags" : [ "federation-policy-controller" ],
+        "summary" : "Recent federation policy changes (who, what, when, outcome)",
+        "operationId" : "federationAudit",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -10446,30 +10625,6 @@
           }
         }
       },
-      "ExtensionNode" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string"
-          },
-          "admin" : {
-            "type" : "string"
-          },
-          "edgeAi" : {
-            "type" : "boolean"
-          },
-          "gpuShare" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "pools" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          }
-        }
-      },
       "VpnReportRequest" : {
         "required" : [ "node", "state" ],
         "type" : "object",
@@ -12217,32 +12372,6 @@
           }
         }
       },
-      "TorNewAddressRequest" : {
-        "required" : [ "confirm" ],
-        "type" : "object",
-        "properties" : {
-          "confirm" : {
-            "maxLength" : 63,
-            "minLength" : 0,
-            "type" : "string"
-          }
-        }
-      },
-      "TorRotationResult" : {
-        "type" : "object",
-        "properties" : {
-          "domain" : {
-            "type" : "string"
-          },
-          "requestCount" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "status" : {
-            "type" : "string"
-          }
-        }
-      },
       "TestRunIngestRequest" : {
         "required" : [ "kind", "state" ],
         "type" : "object",
@@ -12697,6 +12826,38 @@
           "parentId" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "RuleRequest" : {
+        "required" : [ "domain", "kind" ],
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "domain" : {
+            "maxLength" : 260,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "RelayRequest" : {
+        "required" : [ "url" ],
+        "type" : "object",
+        "properties" : {
+          "url" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
           }
         }
       },
@@ -14519,24 +14680,6 @@
             "items" : {
               "type" : "string"
             }
-          },
-          "rotations" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/TorRotation"
-            }
-          }
-        }
-      },
-      "TorRotation" : {
-        "type" : "object",
-        "properties" : {
-          "slug" : {
-            "type" : "string"
-          },
-          "count" : {
-            "type" : "integer",
-            "format" : "int64"
           }
         }
       },
