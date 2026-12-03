@@ -56,46 +56,55 @@ public class Fabric8ExtensionPoolEffector implements ExtensionPoolEffector {
 
     @Override
     public Mono<ExtensionNode> add(String node, String pool) {
-        return checked(node, pool).then(withClient(client -> {
-            Node n = extensionNode(client, node);
-            Map<String, String> labels = n.getMetadata().getLabels();
-            if (ExtensionPools.AGENT_GPU.equals(pool) && !"true".equals(labels.get(ExtensionPools.EDGE_AI_LABEL))) {
-                throw ApiException.conflict(node + " has no edge AI (its token was minted without it, or its "
-                        + "desktop turned the GPU off); it cannot serve the agents' GPU pool");
-            }
-            String key = ExtensionPools.labelKey(pool);
-            Node after = client.nodes().withName(node).edit(cur -> new NodeBuilder(cur)
-                    .editMetadata().addToLabels(key, "true").endMetadata().build());
-            log.info("[extension-pools] {} added to {}", node, pool);
-            return ExtensionNode.from(node, after.getMetadata().getLabels());
-        }));
+        return checked(node, pool).then(withClient(client -> addTo(client, node, pool)));
     }
 
     @Override
     public Mono<ExtensionNode> remove(String node, String pool) {
-        return checked(node, pool).then(withClient(client -> {
-            extensionNode(client, node);
-            String key = ExtensionPools.labelKey(pool);
-            Node after = client.nodes().withName(node).edit(cur -> new NodeBuilder(cur)
-                    .editMetadata().removeFromLabels(key).endMetadata().build());
-            Optional<String> task = ExtensionPools.taskOf(pool);
-            if (task.isPresent()) {
-                // the scheduler never moves a running pod when its node stops matching
-                // requiredDuringScheduling...IgnoredDuringExecution: remove them here
-                List<Pod> left = client.pods().inNamespace(ExtensionPools.INFERENCE_NAMESPACE)
-                        .withLabel("app", "hugmesh-" + task.get()).list().getItems().stream()
-                        .filter(p -> p.getSpec() != null && node.equals(p.getSpec().getNodeName()))
-                        .toList();
-                for (Pod p : left) {
-                    client.pods().inNamespace(ExtensionPools.INFERENCE_NAMESPACE)
-                            .withName(p.getMetadata().getName()).delete();
-                }
-                log.info("[extension-pools] {} left {}; {} of its pod(s) removed from the node", node, pool, left.size());
-            } else {
-                log.info("[extension-pools] {} left {}", node, pool);
-            }
-            return ExtensionNode.from(node, after.getMetadata().getLabels());
-        }));
+        return checked(node, pool).then(withClient(client -> removeFrom(client, node, pool)));
+    }
+
+    private ExtensionNode addTo(KubernetesClient client, String node, String pool) {
+        Node n = extensionNode(client, node);
+        Map<String, String> labels = n.getMetadata().getLabels();
+        if (ExtensionPools.AGENT_GPU.equals(pool) && !"true".equals(labels.get(ExtensionPools.EDGE_AI_LABEL))) {
+            throw ApiException.conflict(node + " has no edge AI (its token was minted without it, or its "
+                    + "desktop turned the GPU off); it cannot serve the agents' GPU pool");
+        }
+        String key = ExtensionPools.labelKey(pool);
+        Node after = client.nodes().withName(node).edit(cur -> new NodeBuilder(cur)
+                .editMetadata().addToLabels(key, "true").endMetadata().build());
+        log.info("[extension-pools] {} added to {}", node, pool);
+        return ExtensionNode.from(node, after.getMetadata().getLabels());
+    }
+
+    private ExtensionNode removeFrom(KubernetesClient client, String node, String pool) {
+        extensionNode(client, node);
+        String key = ExtensionPools.labelKey(pool);
+        Node after = client.nodes().withName(node).edit(cur -> new NodeBuilder(cur)
+                .editMetadata().removeFromLabels(key).endMetadata().build());
+        Optional<String> task = ExtensionPools.taskOf(pool);
+        if (task.isPresent()) {
+            int removed = evictTaskPods(client, node, task.get());
+            log.info("[extension-pools] {} left {}; {} of its pod(s) removed from the node", node, pool, removed);
+        } else {
+            log.info("[extension-pools] {} left {}", node, pool);
+        }
+        return ExtensionNode.from(node, after.getMetadata().getLabels());
+    }
+
+    /** The scheduler never moves a running pod when its node stops matching
+     *  requiredDuringScheduling...IgnoredDuringExecution: remove them here. */
+    private static int evictTaskPods(KubernetesClient client, String node, String task) {
+        List<Pod> left = client.pods().inNamespace(ExtensionPools.INFERENCE_NAMESPACE)
+                .withLabel("app", "hugmesh-" + task).list().getItems().stream()
+                .filter(p -> p.getSpec() != null && node.equals(p.getSpec().getNodeName()))
+                .toList();
+        for (Pod p : left) {
+            client.pods().inNamespace(ExtensionPools.INFERENCE_NAMESPACE)
+                    .withName(p.getMetadata().getName()).delete();
+        }
+        return left.size();
     }
 
     @Override
