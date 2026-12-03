@@ -1,6 +1,7 @@
 package net.hugmesh.adminbff.federationpolicy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -28,6 +29,8 @@ import java.util.List;
  * <p>The rules only act while {@code Pleroma.Web.ActivityPub.MRF.SimplePolicy} is among the active
  * MRF policies; {@link #enforcing()} reports that so the console never shows a dead rule as live.
  */
+@SuppressFBWarnings(value = "EI_EXPOSE_REP2",
+        justification = "The WebClient is an injected, thread-safe collaborator this class never mutates; a defensive copy is meaningless.")
 public class AkkomaFederationAdapter implements FederationAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(AkkomaFederationAdapter.class);
