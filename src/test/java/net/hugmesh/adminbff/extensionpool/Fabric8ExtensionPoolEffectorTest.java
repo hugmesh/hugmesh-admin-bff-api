@@ -89,7 +89,7 @@ class Fabric8ExtensionPoolEffectorTest {
     void a_node_without_edge_ai_cannot_join_the_gpu_pool() {
         assertThatThrownBy(() -> effector().add("desk-plain", ExtensionPools.AGENT_GPU).block())
                 .isInstanceOf(ApiException.class)
-                .satisfies(t -> assertThat(statusOf(t)).isEqualTo(HttpStatus.CONFLICT))
+                .satisfies(t -> assertThat(statusOf(t).value()).isEqualTo(409))
                 .hasMessageContaining("no edge AI");
         assertThat(labels("desk-plain")).doesNotContainKey(GPU_KEY);
     }
@@ -98,7 +98,7 @@ class Fabric8ExtensionPoolEffectorTest {
     void a_node_that_is_not_an_extension_node_is_never_pooled() {
         assertThatThrownBy(() -> effector().add("pki-1", "ai-task:edge-ai-analysis").block())
                 .isInstanceOf(ApiException.class)
-                .satisfies(t -> assertThat(statusOf(t)).isEqualTo(HttpStatus.CONFLICT));
+                .satisfies(t -> assertThat(statusOf(t).value()).isEqualTo(409));
         assertThat(labels("pki-1")).doesNotContainKey(TASK_KEY);
     }
 
@@ -106,13 +106,13 @@ class Fabric8ExtensionPoolEffectorTest {
     void an_unknown_node_is_404_and_an_unknown_pool_is_400_before_the_cluster_is_touched() {
         assertThatThrownBy(() -> effector().add("desk-9", ExtensionPools.AGENT_GPU).block())
                 .isInstanceOf(ApiException.class)
-                .satisfies(t -> assertThat(statusOf(t)).isEqualTo(HttpStatus.NOT_FOUND));
+                .satisfies(t -> assertThat(statusOf(t).value()).isEqualTo(404));
         assertThatThrownBy(() -> effector().add("desk-ai", "ai-task:crypto-miner").block())
                 .isInstanceOf(ApiException.class)
-                .satisfies(t -> assertThat(statusOf(t)).isEqualTo(HttpStatus.BAD_REQUEST));
+                .satisfies(t -> assertThat(statusOf(t).value()).isEqualTo(400));
         assertThatThrownBy(() -> effector().add("Desk AI;rm", ExtensionPools.AGENT_GPU).block())
                 .isInstanceOf(ApiException.class)
-                .satisfies(t -> assertThat(statusOf(t)).isEqualTo(HttpStatus.BAD_REQUEST));
+                .satisfies(t -> assertThat(statusOf(t).value()).isEqualTo(400));
     }
 
     @Test
