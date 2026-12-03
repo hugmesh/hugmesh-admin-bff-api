@@ -750,4 +750,10 @@
       to derive. Additive, nullable columns on the 012 table; appended LAST.
     -->
     <include file="db/changelog/420-domain-registry-brand-title-headscale-url.xml"/>
+
+    <!--
+      430 — federation_policy_rule / federation_policy_audit (hugmesh-generator#1255 WP5, the admin
+      federation console). Additive; appended LAST.
+    -->
+    <include file="db/changelog/430-federation-policy.xml"/>
 </databaseChangeLog>
