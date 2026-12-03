@@ -1,5 +1,6 @@
 package net.hugmesh.adminbff.memberdefaults;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import net.hugmesh.adminbff.account.RegistrationDomainResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +25,8 @@ import java.util.List;
  * {@link MemberDefaultRolesService#set}, so this can never grant a non-service role.
  */
 @Component
+@SuppressFBWarnings(value = "EI_EXPOSE_REP2",
+        justification = "Spring constructor injection: the container owns these singleton collaborators and this class never mutates them; a defensive copy of a bean is meaningless.")
 public class MemberDefaultRolesSeeder {
 
     private static final Logger log = LoggerFactory.getLogger(MemberDefaultRolesSeeder.class);
@@ -37,7 +40,7 @@ public class MemberDefaultRolesSeeder {
                                     @Value("${app.member-defaults.seed:}") @Nullable String seed) {
         this.service = service;
         this.domains = domains;
-        this.seed = parse(seed);
+        this.seed = List.copyOf(parse(seed));
     }
 
     /** Comma/space separated service names to a clean list; blank gives an empty list. */

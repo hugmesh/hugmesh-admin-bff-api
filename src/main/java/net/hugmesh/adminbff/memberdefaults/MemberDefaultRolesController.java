@@ -33,7 +33,16 @@ public class MemberDefaultRolesController {
         this.domainRegistry = domainRegistry;
     }
 
-    public record SetRequest(@Size(max = 20) List<String> roles) { }
+    public record SetRequest(@Size(max = 20) List<String> roles) {
+        public SetRequest {
+            roles = roles == null ? null : roles.stream().filter(java.util.Objects::nonNull).toList();
+        }
+
+        @Override
+        public List<String> roles() {
+            return roles == null ? null : List.copyOf(roles);
+        }
+    }
 
     private Map<String, Object> view(String domain, List<String> roles) {
         Map<String, Object> out = new LinkedHashMap<>();
