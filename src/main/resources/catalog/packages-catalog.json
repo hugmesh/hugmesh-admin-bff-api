@@ -122,8 +122,7 @@
           {
             "atoms": [
               "net-fs/nfs-utils",
-              "net-fs/cifs-utils",
-              "net-misc/chrony"
+              "net-fs/cifs-utils"
             ],
             "title": "KEYS USB provisioning + attached storage"
           }
@@ -274,8 +273,7 @@
           {
             "atoms": [
               "net-fs/nfs-utils",
-              "net-fs/cifs-utils",
-              "net-misc/chrony"
+              "net-fs/cifs-utils"
             ],
             "title": "KEYS USB provisioning + attached storage"
           }
@@ -446,8 +444,7 @@
           {
             "atoms": [
               "net-fs/nfs-utils",
-              "net-fs/cifs-utils",
-              "net-misc/chrony"
+              "net-fs/cifs-utils"
             ],
             "title": "KEYS USB provisioning + attached storage"
           }
@@ -534,8 +531,7 @@
           {
             "atoms": [
               "net-fs/nfs-utils",
-              "net-fs/cifs-utils",
-              "net-misc/chrony"
+              "net-fs/cifs-utils"
             ],
             "title": "KEYS USB provisioning + attached storage"
           }
@@ -732,8 +728,7 @@
           {
             "atoms": [
               "net-fs/nfs-utils",
-              "net-fs/cifs-utils",
-              "net-misc/chrony"
+              "net-fs/cifs-utils"
             ],
             "title": "KEYS USB provisioning + attached storage"
           }
@@ -928,8 +923,7 @@
           {
             "atoms": [
               "net-fs/nfs-utils",
-              "net-fs/cifs-utils",
-              "net-misc/chrony"
+              "net-fs/cifs-utils"
             ],
             "title": "KEYS USB provisioning + attached storage"
           }
@@ -1014,8 +1008,7 @@
           {
             "atoms": [
               "net-fs/nfs-utils",
-              "net-fs/cifs-utils",
-              "net-misc/chrony"
+              "net-fs/cifs-utils"
             ],
             "title": "KEYS USB provisioning + attached storage"
           }
@@ -1100,8 +1093,7 @@
           {
             "atoms": [
               "net-fs/nfs-utils",
-              "net-fs/cifs-utils",
-              "net-misc/chrony"
+              "net-fs/cifs-utils"
             ],
             "title": "KEYS USB provisioning + attached storage"
           }
@@ -1201,8 +1193,7 @@
               "net-fs/nfs-utils",
               "net-fs/cifs-utils",
               "sys-fs/cryptsetup",
-              "sys-fs/lvm2",
-              "net-misc/chrony"
+              "sys-fs/lvm2"
             ],
             "title": "KEYS USB provisioning + attached storage + backups"
           }
@@ -1383,8 +1374,7 @@
               "net-fs/nfs-utils",
               "net-fs/cifs-utils",
               "sys-fs/cryptsetup",
-              "sys-fs/lvm2",
-              "net-misc/chrony"
+              "sys-fs/lvm2"
             ],
             "title": "Filesystems + network backup shares"
           }
@@ -1638,7 +1628,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -1727,7 +1716,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -1801,7 +1789,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -1861,7 +1848,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -1949,7 +1935,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2003,7 +1988,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2071,7 +2055,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2147,7 +2130,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2239,7 +2221,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2322,7 +2303,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2405,7 +2385,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2481,7 +2460,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2571,7 +2549,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2631,7 +2608,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2674,7 +2650,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2717,7 +2692,6 @@
           "net-firewall/iptables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2790,7 +2764,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2875,7 +2848,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -2960,7 +2932,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -3045,7 +3016,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -3130,7 +3100,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -3197,7 +3166,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -3373,7 +3341,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -3519,7 +3486,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -3640,7 +3606,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -3792,7 +3757,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -3975,7 +3939,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -4132,7 +4095,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -4247,7 +4209,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -4430,7 +4391,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -4587,7 +4547,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -4702,7 +4661,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -4854,7 +4812,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
@@ -5006,7 +4963,6 @@
           "net-firewall/nftables",
           "net-fs/cifs-utils",
           "net-fs/nfs-utils",
-          "net-misc/chrony",
           "net-misc/curl",
           "net-misc/networkmanager",
           "net-misc/openssh",
