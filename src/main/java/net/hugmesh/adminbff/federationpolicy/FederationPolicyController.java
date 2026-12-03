@@ -156,11 +156,11 @@ public class FederationPolicyController {
             return Mono.error(ApiException.unauthorized("no subject on token"));
         }
         String sessionToken = PrincipalSessionToken.of(cookie, authHeader);
-        return mfaStepUp.isFresh(sessionToken).flatMap(fresh -> {
-            if (!stepUp.isSatisfied(actor, token, fresh)) {
+        return mfaStepUp.isFresh(sessionToken).flatMap(mfaFresh -> {
+            if (!stepUp.isSatisfied(actor, token, mfaFresh)) {
                 return Mono.error(StepUpRequiredException.forRetryHeader(FederationPolicyStepUpGate.STEP_UP_HEADER, what));
             }
-            Mono<Void> consume = fresh ? mfaStepUp.consume(sessionToken) : Mono.empty();
+            Mono<Void> consume = mfaFresh ? mfaStepUp.consume(sessionToken) : Mono.empty();
             return consume.then(Mono.defer(() -> run.apply(actor)));
         }).onErrorMap(FederationPolicyService.InvalidException.class, e -> ApiException.badRequest(e.getMessage()));
     }
