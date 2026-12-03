@@ -753,10 +753,4 @@
     <!-- 420 — per-domain "new Tor address" request counter (hugmesh-generator#652), carried
          by the signed per-node Tor export. Appended LAST. -->
     <include file="db/changelog/420-tor-onion-rotation.xml"/>
-
-    <!--
-      430 — federation_policy_rule / federation_policy_audit (hugmesh-generator#1255 WP5, the admin
-      federation console). Additive; appended LAST.
-    -->
-    <include file="db/changelog/430-federation-policy.xml"/>
 </databaseChangeLog>
