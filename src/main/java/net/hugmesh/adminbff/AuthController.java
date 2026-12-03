@@ -202,14 +202,6 @@ public class AuthController {
      *  derived ONLY from server-trusted inputs (a body field would re-open the same hole). */
     private final RegistrationDomainResolver registrationDomains;
 
-    /** Optional: gives a member the admin-configured default service roles when they finish registering. */
-    @Nullable private net.hugmesh.adminbff.memberdefaults.MemberDefaultRolesService memberDefaults;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setMemberDefaults(net.hugmesh.adminbff.memberdefaults.MemberDefaultRolesService memberDefaults) {
-        this.memberDefaults = memberDefaults;
-    }
-
     public AuthController(AccountStore store, ServiceTokenBroker broker, UsageService usage,
                           SuspensionService suspensions, ProfileForwarder profiles,
                           SessionCookieService cookies, GatewayRevocationClient revocations,
@@ -421,13 +413,6 @@ public class AuthController {
                 .flatMap(store::markComplete)
                 .flatMap(done -> forwardProfile(done, displayName, screenReaderName)
                         .thenReturn(done))
-                // Default service roles for a new member (admin policy; off unless configured).
-                // Best-effort: a failure here must never fail the registration itself.
-                .flatMap(done -> memberDefaults == null ? Mono.just(done)
-                        : memberDefaults.applyTo(registrationDomains.forRegistration(auth),
-                                        CasdoorAdminClient.usernameOf(done.provider(), done.handle()))
-                                .onErrorResume(e -> Mono.just(List.of()))
-                                .thenReturn(done))
                 .map(done -> {
                     usage.record(done.id(), done.roles(), "complete").subscribe();
                     usage.record(done.id(), done.roles(), "matrix.entitled").subscribe();
