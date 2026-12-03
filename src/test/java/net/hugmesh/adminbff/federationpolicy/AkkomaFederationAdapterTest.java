@@ -92,4 +92,40 @@ class AkkomaFederationAdapterTest {
         JsonNode t = M.readTree("{\"tuple\":[\"b.example\",\"why\"]}");
         assertEquals("b.example", AkkomaFederationAdapter.hostOf(t));
     }
+
+    private static List<String> policiesIn(com.fasterxml.jackson.databind.node.ArrayNode mrf) {
+        List<String> out = new java.util.ArrayList<>();
+        for (JsonNode t : mrf) {
+            if (":policies".equals(t.path("tuple").path(0).asText())) {
+                t.path("tuple").path(1).forEach(p -> out.add(p.asText()));
+            }
+        }
+        return out;
+    }
+
+    @Test
+    void turningTheEngineOnAddsSimplePolicyAndKeepsTheOtherPolicies() throws Exception {
+        JsonNode root = M.readTree(cfg("[]", "[\"Pleroma.Web.ActivityPub.MRF.ObjectAgePolicy\"]"));
+        var out = policiesIn(AkkomaFederationAdapter.mrfWithPolicy(root, true));
+        assertEquals(List.of("Pleroma.Web.ActivityPub.MRF.ObjectAgePolicy", AkkomaFederationAdapter.SIMPLE_POLICY), out);
+    }
+
+    @Test
+    void turningItOnTwiceDoesNotDuplicateAndOffRemovesOnlyIt() throws Exception {
+        JsonNode on = M.readTree(cfg("[]", "[\"A\",\"" + AkkomaFederationAdapter.SIMPLE_POLICY + "\"]"));
+        assertEquals(List.of("A", AkkomaFederationAdapter.SIMPLE_POLICY), policiesIn(AkkomaFederationAdapter.mrfWithPolicy(on, true)));
+        assertEquals(List.of("A"), policiesIn(AkkomaFederationAdapter.mrfWithPolicy(on, false)));
+    }
+
+    @Test
+    void aSingleStringPoliciesValueIsHandled() throws Exception {
+        JsonNode root = M.readTree(cfg("[]", "\"A\""));
+        assertEquals(List.of("A", AkkomaFederationAdapter.SIMPLE_POLICY), policiesIn(AkkomaFederationAdapter.mrfWithPolicy(root, true)));
+    }
+
+    @Test
+    void enforcementWithoutACredentialSaysWhy() {
+        var o = new AkkomaFederationAdapter(new Fake().client(), false).setEnforcing(true).block();
+        assertEquals("failed", o.status());
+    }
 }
