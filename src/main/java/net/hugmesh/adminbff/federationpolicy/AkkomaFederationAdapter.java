@@ -210,6 +210,71 @@ public class AkkomaFederationAdapter implements FederationAdapter {
                     .thenReturn(Outcome.applied());
     }
 
+    @Override
+    public Mono<Outcome> setEnforcing(boolean on) {
+        if (!configured) {
+            return Mono.just(Outcome.failed("no Akkoma admin credential is configured for admin-bff"));
+        }
+        return config().flatMap(root -> postMrf(mrfWithPolicy(root, on)).thenReturn(Outcome.applied()))
+                .onErrorResume(e -> Mono.just(Outcome.failed(brief(e))));
+    }
+
+    /** The whole :mrf value with SimplePolicy added/removed in :policies; every other entry is untouched. */
+    static ArrayNode mrfWithPolicy(JsonNode root, boolean on) {
+        JsonNode mrf = find(root, ":pleroma", ":mrf");
+        ArrayNode value = JSON.createArrayNode();
+        boolean sawPolicies = false;
+        if (mrf != null && mrf.path("value").isArray()) {
+            for (JsonNode tuple : mrf.get("value")) {
+                if (":policies".equals(tuple.path("tuple").path(0).asText())) {
+                    sawPolicies = true;
+                    value.add(policiesTuple(tuple.path("tuple").path(1), on));
+                } else {
+                    value.add(tuple);
+                }
+            }
+        }
+        if (!sawPolicies && on) {
+            value.add(policiesTuple(JSON.createArrayNode(), true));
+        }
+        return value;
+    }
+
+    private static ObjectNode policiesTuple(JsonNode current, boolean on) {
+        ArrayNode list = JSON.createArrayNode();
+        boolean present = false;
+        List<JsonNode> items = new ArrayList<>();
+        if (current.isArray()) {
+            current.forEach(items::add);
+        } else if (current.isTextual()) {
+            items.add(current);
+        }
+        for (JsonNode p : items) {
+            if (SIMPLE_POLICY.equals(p.asText())) {
+                present = true;
+                if (on) {
+                    list.add(p);
+                }
+            } else {
+                list.add(p);
+            }
+        }
+        if (on && !present) {
+            list.add(SIMPLE_POLICY);
+        }
+        return tupleOf("policies", list);
+    }
+
+    private Mono<Void> postMrf(ArrayNode value) {
+        ObjectNode body = JSON.createObjectNode();
+        ObjectNode c = body.putArray("configs").addObject();
+        c.put("group", ":pleroma");
+        c.put("key", ":mrf");
+        c.set("value", value);
+        return web.post().uri("/api/v1/pleroma/admin/config").contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body).retrieve().toBodilessEntity().timeout(TIMEOUT).then();
+    }
+
     private static ObjectNode tupleOf(String kind, ArrayNode list) {
         ObjectNode t = JSON.createObjectNode();
         ArrayNode arr = t.putArray("tuple");

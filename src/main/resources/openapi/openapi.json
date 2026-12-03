@@ -4996,6 +4996,67 @@
         }
       }
     },
+    "/bff/admin/federation/{service}/enforcement" : {
+      "post" : {
+        "tags" : [ "federation-policy-controller" ],
+        "summary" : "Switch a service's federation policy engine on or off",
+        "operationId" : "federationSetEnforcement",
+        "parameters" : [ {
+          "name" : "service",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-FederationPolicy-StepUp",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "bff_session",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EnforcementRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/egress-vpn/configs" : {
       "post" : {
         "tags" : [ "egress-vpn-controller" ],
@@ -12858,6 +12919,14 @@
             "maxLength" : 300,
             "minLength" : 0,
             "type" : "string"
+          }
+        }
+      },
+      "EnforcementRequest" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
           }
         }
       },

@@ -159,6 +159,13 @@ public class FederationPolicyService {
                 .flatMap(o -> record(actor, s, add ? "relay-add" : "relay-remove", u, "relay", o).thenReturn(result(u, "relay", o)));
     }
 
+    /** Switch the service's policy engine on/off (rules only act while it is on). Audited. */
+    public Mono<Map<String, Object>> enforcement(FedService s, String actor, boolean on) {
+        return adapter(s).setEnforcing(on)
+                .flatMap(o -> record(actor, s, on ? "enforce-on" : "enforce-off", "", "policy-engine", o)
+                        .thenReturn(result("", "policy-engine", o)));
+    }
+
     public Mono<List<FederationPolicyStore.Audit>> audit(int limit) {
         return store.recentAudit(limit).collectList();
     }

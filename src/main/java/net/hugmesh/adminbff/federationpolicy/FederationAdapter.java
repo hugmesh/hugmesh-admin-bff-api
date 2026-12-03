@@ -31,6 +31,11 @@ public interface FederationAdapter {
     /** True when the policy engine that enforces the rules is switched on (else rules do nothing). */
     default Mono<Boolean> enforcing() { return Mono.just(true); }
 
+    /** Switch the policy engine that enforces the rules on or off (keeping every other policy). */
+    default Mono<Outcome> setEnforcing(boolean on) {
+        return Mono.just(Outcome.failed("not applicable for " + service().id()));
+    }
+
     record Live(String kind, String domain) {}
 
     /** applied = live now; pending = stored, goes live later; failed = the backend refused. */

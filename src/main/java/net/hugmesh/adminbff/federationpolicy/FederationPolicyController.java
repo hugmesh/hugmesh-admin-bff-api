@@ -52,6 +52,8 @@ public class FederationPolicyController {
     public record RuleRequest(@NotBlank @Size(max = 40) String kind, @NotBlank @Size(max = 260) String domain,
                               @Size(max = 500) String reason) {}
 
+    public record EnforcementRequest(boolean enabled) {}
+
     public record RelayRequest(@NotBlank @Size(max = 300) String url) {}
 
     private static String subject(Authentication auth) {
@@ -130,6 +132,20 @@ public class FederationPolicyController {
         FedService s = svc(service);
         return gated(token, cookie, authHeader, auth, "federation relay change",
                 actor -> this.service.relay(s, actor, body.url(), false));
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
+    @Operation(summary = "Switch a service's federation policy engine on or off", operationId = "federationSetEnforcement")
+    @PostMapping("/{service}/enforcement")
+    public Mono<Map<String, Object>> enforcement(@PathVariable("service") String service,
+                                                 @Valid @RequestBody EnforcementRequest body,
+                                                 @RequestHeader(value = FederationPolicyStepUpGate.STEP_UP_HEADER, required = false) String token,
+                                                 @CookieValue(name = SessionCookieWebFilter.SESSION_COOKIE, required = false) String cookie,
+                                                 @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
+                                                 Authentication auth) {
+        FedService s = svc(service);
+        return gated(token, cookie, authHeader, auth, "federation policy engine change",
+                actor -> this.service.enforcement(s, actor, body.enabled()));
     }
 
     /** Step-up (or fresh MFA, consumed single-use), then run the change as the acting admin. */
