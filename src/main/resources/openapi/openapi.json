@@ -866,6 +866,72 @@
         }
       }
     },
+    "/bff/admin/extension-pools/nodes/{node}/pools/{pool}" : {
+      "put" : {
+        "tags" : [ "extension-pool-controller" ],
+        "summary" : "Add a mesh-extension node to a pool",
+        "operationId" : "extensionPoolsAdd",
+        "parameters" : [ {
+          "name" : "node",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pool",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExtensionNode"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "extension-pool-controller" ],
+        "summary" : "Take a mesh-extension node out of a pool",
+        "operationId" : "extensionPoolsRemove",
+        "parameters" : [ {
+          "name" : "node",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pool",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ExtensionNode"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/egress-vpn/report" : {
       "put" : {
         "tags" : [ "egress-vpn-controller" ],
@@ -8454,6 +8520,28 @@
         }
       }
     },
+    "/bff/admin/extension-pools" : {
+      "get" : {
+        "tags" : [ "extension-pool-controller" ],
+        "summary" : "Mesh-extension nodes and their pools",
+        "operationId" : "extensionPoolsList",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/egress-vpn" : {
       "get" : {
         "tags" : [ "egress-vpn-controller" ],
@@ -10219,6 +10307,30 @@
             "type" : "object",
             "additionalProperties" : {
               "type" : "object"
+            }
+          }
+        }
+      },
+      "ExtensionNode" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "admin" : {
+            "type" : "string"
+          },
+          "edgeAi" : {
+            "type" : "boolean"
+          },
+          "gpuShare" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pools" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
             }
           }
         }
