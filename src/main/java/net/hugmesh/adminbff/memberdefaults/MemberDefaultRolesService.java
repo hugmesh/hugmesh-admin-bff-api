@@ -133,22 +133,24 @@ public class MemberDefaultRolesService {
                                 .concatMap(s -> casdoor.getRoleMembers(casdoorRole(s)))
                                 .collectList(),
                         configured(domain))
-                .flatMap(t -> {
-                    java.util.Set<String> holders = new java.util.HashSet<>();
-                    t.getT2().forEach(holders::addAll);
-                    List<String> targets = t.getT1().stream().filter(u -> !holders.contains(u)).toList();
-                    List<String> roles = t.getT3();
-                    if (!apply || roles.isEmpty() || targets.isEmpty()) {
-                        return Mono.just(Map.<String, Object>of(
-                                "wouldChange", roles.isEmpty() ? 0 : targets.size(),
-                                "applied", 0, "roles", roles));
-                    }
-                    String prefix = casdoor.organization() + "/";
-                    return Flux.fromIterable(targets)
-                            .concatMap(u -> applyTo(domain, u.startsWith(prefix) ? u.substring(prefix.length()) : u))
-                            .count()
-                            .map(n -> Map.<String, Object>of("wouldChange", targets.size(), "applied", n, "roles", roles));
-                });
+                .flatMap(t -> applyToUnserved(domain, apply, t.getT1(), t.getT2(), t.getT3()));
+    }
+
+    /** Targets = ROLE_USER holders with no service role; count them, or (apply) give them the defaults. */
+    private Mono<Map<String, Object>> applyToUnserved(String domain, boolean apply, List<String> users,
+                                                      List<List<String>> serviceHolders, List<String> roles) {
+        java.util.Set<String> holders = new java.util.HashSet<>();
+        serviceHolders.forEach(holders::addAll);
+        List<String> targets = users.stream().filter(u -> !holders.contains(u)).toList();
+        if (!apply || roles.isEmpty() || targets.isEmpty()) {
+            return Mono.just(Map.<String, Object>of(
+                    "wouldChange", roles.isEmpty() ? 0 : targets.size(), "applied", 0, "roles", roles));
+        }
+        String prefix = casdoor.organization() + "/";
+        return Flux.fromIterable(targets)
+                .concatMap(u -> applyTo(domain, u.startsWith(prefix) ? u.substring(prefix.length()) : u))
+                .count()
+                .map(n -> Map.<String, Object>of("wouldChange", targets.size(), "applied", n, "roles", roles));
     }
 
     private <T> Mono<T> locked(Mono<T> inner) {
