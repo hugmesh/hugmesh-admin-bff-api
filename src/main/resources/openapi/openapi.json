@@ -4287,57 +4287,6 @@
         }
       }
     },
-    "/bff/admin/members" : {
-      "post" : {
-        "tags" : [ "member-create-controller" ],
-        "summary" : "Create a member with a first password (must be changed at first sign-in)",
-        "operationId" : "memberCreate",
-        "parameters" : [ {
-          "name" : "X-MemberCreate-StepUp",
-          "in" : "header",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "Authorization",
-          "in" : "header",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "bff_session",
-          "in" : "cookie",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/CreateRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Created"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/admin/member-defaults/apply-existing" : {
       "post" : {
         "tags" : [ "member-default-roles-controller" ],
@@ -8585,28 +8534,6 @@
                   "type" : "object",
                   "additionalProperties" : {
                     "type" : "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/bff/admin/members/grantable-roles" : {
-      "get" : {
-        "tags" : [ "member-create-controller" ],
-        "summary" : "Which roles the caller may give a new member",
-        "operationId" : "memberGrantableRoles",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "type" : "string"
                   }
                 }
               }
@@ -12942,55 +12869,6 @@
             "maxLength" : 63,
             "minLength" : 0,
             "type" : "string"
-          }
-        }
-      },
-      "CreateRequest" : {
-        "required" : [ "username" ],
-        "type" : "object",
-        "properties" : {
-          "username" : {
-            "maxLength" : 31,
-            "minLength" : 0,
-            "type" : "string"
-          },
-          "email" : {
-            "maxLength" : 200,
-            "minLength" : 0,
-            "type" : "string"
-          },
-          "password" : {
-            "maxLength" : 128,
-            "minLength" : 0,
-            "type" : "string"
-          },
-          "roles" : {
-            "type" : "array",
-            "items" : {
-              "maxLength" : 30,
-              "minLength" : 0,
-              "type" : "string"
-            }
-          }
-        }
-      },
-      "Created" : {
-        "type" : "object",
-        "properties" : {
-          "username" : {
-            "type" : "string"
-          },
-          "password" : {
-            "type" : "string"
-          },
-          "roles" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "mustChangePassword" : {
-            "type" : "boolean"
           }
         }
       },

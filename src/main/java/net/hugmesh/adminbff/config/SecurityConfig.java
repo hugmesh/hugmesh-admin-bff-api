@@ -295,9 +295,6 @@ public class SecurityConfig {
         // which stay behind the generic ADMIN/SUPERADMIN rule below). MUST precede that generic
         // rule (first-match-wins). The method gate on the controller says the same thing.
         ex.pathMatchers(HttpMethod.POST, "/bff/admin/test-reports/*/ingest").hasAnyRole("TEST_INGEST", "ADMIN", "SUPERADMIN");
-        // Add-member: the one /bff/admin/** surface a moderator may reach (plain members only; the controller limits
-        // which roles each caller may hand out). MUST precede the generic /bff/admin/** rule.
-        ex.pathMatchers("/bff/admin/members/**").hasAnyRole("MOD", "ADMIN", "SUPERADMIN");
         // Admin surface — defence-in-depth on top of the gateway's route-access rules.
         // SUPERADMIN added so the cross-domain infra super-role reaches the coarse
         // admin gate (it is a strict superset of ADMIN); the per-row DOMAIN scoping of
