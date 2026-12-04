@@ -8,9 +8,8 @@ import org.junit.jupiter.api.Test;
 class MemberCreateServiceTest {
 
     @Test
-    void moderatorMayHandOutFeatureRolesOnly() {
-        assertThat(MemberCreateService.grantable(Set.of("MOD"))).contains("USER", "MATRIX", "FORUM")
-                .doesNotContain("MOD", "ADMIN", "SUPERADMIN");
+    void moderatorMayOnlyCreatePlainMembers() {
+        assertThat(MemberCreateService.grantable(Set.of("MOD"))).containsExactly("USER");
     }
 
     @Test
