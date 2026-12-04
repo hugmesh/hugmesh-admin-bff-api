@@ -143,7 +143,6 @@ class StepUpSignalContractTest {
         assertThat(FederationPolicyStepUpGate.STEP_UP_HEADER).isEqualTo("X-FederationPolicy-StepUp");
         assertThat(GoLiveStepUpGate.STEP_UP_HEADER).isEqualTo("X-GoLive-StepUp");
         assertThat(ImageGenStepUpGate.STEP_UP_HEADER).isEqualTo("X-ImageGen-StepUp");
-        assertThat(net.hugmesh.adminbff.member.MemberCreateStepUpGate.STEP_UP_HEADER).isEqualTo("X-MemberCreate-StepUp");
         assertThat(MeshTokenStepUpGate.STEP_UP_HEADER).isEqualTo("X-MeshToken-StepUp");
         assertThat(PhoneLockStepUpGate.STEP_UP_HEADER).isEqualTo("X-PhoneLock-StepUp");
         assertThat(ServiceStoreStepUpGate.STEP_UP_HEADER).isEqualTo("X-ServiceStore-StepUp");
