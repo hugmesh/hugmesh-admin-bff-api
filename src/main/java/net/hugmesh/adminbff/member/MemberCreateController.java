@@ -48,7 +48,11 @@ public class MemberCreateController {
     }
 
     public record CreateRequest(@NotBlank @Size(max = 31) String username, @Size(max = 200) String email,
-                                @Size(max = 128) String password, List<@Size(max = 30) String> roles) {}
+                                @Size(max = 128) String password, List<@Size(max = 30) String> roles) {
+        public CreateRequest {
+            roles = roles == null ? List.of() : List.copyOf(roles);
+        }
+    }
 
     private static Set<String> roles(Authentication auth) {
         return auth == null ? Set.of() : auth.getAuthorities().stream().map(GrantedAuthority::getAuthority)

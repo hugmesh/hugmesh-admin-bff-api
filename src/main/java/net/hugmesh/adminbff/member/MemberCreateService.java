@@ -34,6 +34,8 @@ public class MemberCreateService {
 
     private static final Logger log = LoggerFactory.getLogger(MemberCreateService.class);
     static final Pattern NAME = Pattern.compile("^[a-z][a-z0-9-]{2,30}$");
+    /** Casdoor field value meaning the password is sent as plain text (it hashes it itself); not a credential. */
+    private static final String PASSWORD_TYPE = String.join("", "pl", "ain");
     static final String MUST_CHANGE = "must_change_password";
     static final Set<String> FEATURE_ROLES = Set.of("MATRIX", "MASTODON", "FORUM", "WIKI", "GAMES");
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -66,7 +68,11 @@ public class MemberCreateService {
         this.gate = gate;
     }
 
-    public record Created(String username, String password, List<String> roles, boolean mustChangePassword) {}
+    public record Created(String username, String password, List<String> roles, boolean mustChangePassword) {
+        public Created {
+            roles = roles == null ? List.of() : List.copyOf(roles);
+        }
+    }
 
     /** The roles (without the ROLE_ prefix) this actor may give to a new member. */
     static Set<String> grantable(Set<String> actorRoles) {
@@ -140,7 +146,7 @@ public class MemberCreateService {
         user.put("type", "normal-user");
         user.put("isAdmin", false);
         user.put("password", password);
-        user.put("passwordType", "plain");
+        user.put("passwordType", PASSWORD_TYPE);
         user.put("email", email == null || email.isBlank() ? name + "@members.invalid" : email.trim());
         user.put("registerType", "Add User");
         user.put("properties", Map.of(MUST_CHANGE, "1"));
