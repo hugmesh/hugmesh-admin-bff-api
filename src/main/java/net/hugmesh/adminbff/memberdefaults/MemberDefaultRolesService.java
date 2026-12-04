@@ -50,6 +50,7 @@ public class MemberDefaultRolesService {
         m.put("owncast", "Live streaming (Owncast)");
         m.put("tube", "Video (Tube)");
         m.put("wiki", "Wiki");
+        m.put("assistant", "AI assistant: chat with the local models");
         SERVICES = java.util.Collections.unmodifiableMap(m);
     }
 
