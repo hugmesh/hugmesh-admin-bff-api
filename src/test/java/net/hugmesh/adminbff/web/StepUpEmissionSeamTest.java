@@ -176,6 +176,7 @@ class StepUpEmissionSeamTest {
             "X-FederationPolicy-StepUp",
             "X-GoLive-StepUp",
             "X-ImageGen-StepUp",
+            "X-MemberCreate-StepUp",
             "X-MeshToken-StepUp",
             "X-PhoneLock-StepUp",
             "X-ServiceStore-StepUp",
