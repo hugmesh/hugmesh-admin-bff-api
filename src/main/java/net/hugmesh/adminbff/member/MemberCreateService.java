@@ -24,7 +24,7 @@ import reactor.core.publisher.Mono;
  * hand a person a login otherwise. The account is flagged {@code must_change_password}: user-bff reads the flag at
  * sign-in and will not let the person use the site until they have chosen their own password.
  *
- * <p>What each role may hand out: a moderator may give the feature roles (Matrix, Mastodon, Forum, Wiki, Games); an admin may also grant the moderator and
+ * <p>What each role may hand out: a moderator creates plain members only; an admin may also grant the moderator and
  * feature roles; a superadmin may grant every role. {@code ROLE_USER} is always included. The username goes through
  * the same reserved/confusable gate as every other account and is refused, never silently changed, if it would
  * differ. A password the caller supplies must be 12 to 128 characters; with none, a 20-character one is generated.
@@ -86,9 +86,7 @@ public class MemberCreateService {
             some.addAll(Set.of("USER", "MOD"));
             return some;
         }
-        Set<String> plain = new java.util.TreeSet<>(FEATURE_ROLES);
-        plain.add("USER");
-        return plain;
+        return Set.of("USER");
     }
 
     public Mono<Created> create(Set<String> actorRoles, String rawName, String email, String password, List<String> asked) {
@@ -112,58 +110,6 @@ public class MemberCreateService {
                 .thenReturn(new Created(name, generated ? pw : null, roles, true));
     }
 
-    /** Give an existing member one role the actor may hand out (never USER-less lock-outs: USER cannot be revoked). */
-    public Mono<Map<String, String>> grant(Set<String> actorRoles, String user, String role) {
-        return change(actorRoles, user, role, true);
-    }
-
-    public Mono<Map<String, String>> revoke(Set<String> actorRoles, String user, String role) {
-        return change(actorRoles, user, role, false);
-    }
-
-    private Mono<Map<String, String>> change(Set<String> actorRoles, String user, String rawRole, boolean add) {
-        if (http == null) {
-            return Mono.error(ApiException.serviceUnavailable("role changes are not enabled (casdoor.admin.enabled=false)"));
-        }
-        String name = user == null ? "" : user.trim().toLowerCase(Locale.ROOT);
-        if (!NAME.matcher(name).matches()) {
-            return Mono.error(ApiException.badRequest("unknown username"));
-        }
-        String role = rawRole == null ? "" : rawRole.trim().toUpperCase(Locale.ROOT).replaceFirst("^ROLE_", "");
-        if (!grantable(actorRoles).contains(role)) {
-            return Mono.error(ApiException.forbidden("you may not change the role " + role));
-        }
-        if (!add && "USER".equals(role)) {
-            return Mono.error(ApiException.forbidden("the member role cannot be removed here"));
-        }
-        return exists(name, true)
-                .then(add ? addRole(name, "ROLE_" + role) : removeRole(name, "ROLE_" + role))
-                .thenReturn(Map.of("user", name, "role", role, "action", add ? "granted" : "revoked"));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Mono<Map<String, Object>> withoutMember(Map<String, Object> role, String member, String name) {
-        if (role == null) {
-            return Mono.error(ApiException.badRequest("the role " + name + " does not exist"));
-        }
-        List<Object> users = new ArrayList<>((List<Object>) role.getOrDefault("users", List.of()));
-        users.remove(member);
-        Map<String, Object> copy = new LinkedHashMap<>(role);
-        copy.put("users", users);
-        return Mono.just(copy);
-    }
-
-    @SuppressWarnings("unchecked")
-    private Mono<Void> removeRole(String name, String role) {
-        String member = organization + "/" + name;
-        return http.get().uri(u -> u.path("/api/get-role").queryParam("id", organization + "/" + role).build())
-                .retrieve().bodyToMono(Map.class)
-                .flatMap(b -> withoutMember((Map<String, Object>) b.get("data"), member, role))
-                .flatMap(body -> http.post().uri(u -> u.path("/api/update-role").queryParam("id", organization + "/" + role).build())
-                        .bodyValue(body).retrieve().bodyToMono(Map.class))
-                .flatMap(r -> requireOk("update-role " + role, r));
-    }
-
     static List<String> rolesFor(Set<String> actorRoles, List<String> asked) {
         Set<String> allowed = grantable(actorRoles);
         List<String> out = new ArrayList<>(List.of("USER"));
@@ -183,16 +129,6 @@ public class MemberCreateService {
         Mono<String> resolved = gate == null ? Mono.just(name) : gate.resolve(name);
         return resolved.flatMap(ok -> ok.equals(name) ? exists(name) : Mono.<Void>error(
                 ApiException.conflict("that username is reserved or too close to another; choose a different one")));
-    }
-
-    private Mono<Void> exists(String name, boolean mustExist) {
-        if (!mustExist) {
-            return exists(name);
-        }
-        return http.get().uri(u -> u.path("/api/get-user").queryParam("id", organization + "/" + name).build())
-                .retrieve().bodyToMono(Map.class)
-                .flatMap(b -> b.get("data") != null ? Mono.<Void>empty()
-                        : Mono.<Void>error(ApiException.notFound("no member named '" + name + "'")));
     }
 
     private Mono<Void> exists(String name) {

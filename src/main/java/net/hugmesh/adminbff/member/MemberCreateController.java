@@ -19,9 +19,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CookieValue;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -95,44 +93,6 @@ public class MemberCreateController {
             Mono<Void> consume = mfaFresh ? mfaStepUp.consume(sessionToken) : Mono.empty();
             return consume.then(Mono.defer(() -> service.create(roles(auth), body.username(), body.email(),
                     body.password(), body.roles())));
-        });
-    }
-
-    @PreAuthorize("hasAnyRole('MOD','ADMIN','SUPERADMIN')")
-    @Operation(summary = "Give a member a role the caller may hand out", operationId = "memberGrantRole")
-    @PostMapping("/roles/{role}/{user}")
-    public Mono<java.util.Map<String, String>> grantRole(
-            Authentication auth, @PathVariable("role") String role, @PathVariable("user") String user,
-            @RequestHeader(value = MemberCreateStepUpGate.STEP_UP_HEADER, required = false) String token,
-            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
-            @CookieValue(name = SessionCookieWebFilter.SESSION_COOKIE, required = false) String cookie) {
-        return stepped(auth, token, authHeader, cookie, "role change", () -> service.grant(roles(auth), user, role));
-    }
-
-    @PreAuthorize("hasAnyRole('MOD','ADMIN','SUPERADMIN')")
-    @Operation(summary = "Take a role from a member (only roles the caller may hand out)", operationId = "memberRevokeRole")
-    @DeleteMapping("/roles/{role}/{user}")
-    public Mono<java.util.Map<String, String>> revokeRole(
-            Authentication auth, @PathVariable("role") String role, @PathVariable("user") String user,
-            @RequestHeader(value = MemberCreateStepUpGate.STEP_UP_HEADER, required = false) String token,
-            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
-            @CookieValue(name = SessionCookieWebFilter.SESSION_COOKIE, required = false) String cookie) {
-        return stepped(auth, token, authHeader, cookie, "role change", () -> service.revoke(roles(auth), user, role));
-    }
-
-    private <T> Mono<T> stepped(Authentication auth, String token, String authHeader, String cookie, String what,
-                                java.util.function.Supplier<Mono<T>> run) {
-        String actor = subject(auth);
-        if (actor == null || actor.isBlank()) {
-            return Mono.error(ApiException.unauthorized("no subject on token"));
-        }
-        String sessionToken = PrincipalSessionToken.of(cookie, authHeader);
-        return mfaStepUp.isFresh(sessionToken).flatMap(mfaFresh -> {
-            if (!stepUp.isSatisfied(actor, token, mfaFresh)) {
-                return Mono.error(StepUpRequiredException.forRetryHeader(MemberCreateStepUpGate.STEP_UP_HEADER, what));
-            }
-            Mono<Void> consume = mfaFresh ? mfaStepUp.consume(sessionToken) : Mono.empty();
-            return consume.then(Mono.defer(run));
         });
     }
 }
