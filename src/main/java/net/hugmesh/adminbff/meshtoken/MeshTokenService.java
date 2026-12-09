@@ -109,6 +109,12 @@ public class MeshTokenService {
         }
         log.info("[mesh-token] issuer ready: mesh={} issuer={} domains={}", props.getMesh(),
                 issuerKey.fingerprint(), domains.stream().map(MeshTokenProperties.DomainEntry::domain).toList());
+        for (MeshTokenProperties.DomainEntry d : domains) {
+            if (MeshTokenPayload.isOnionLogin(d.loginServer())) {
+                log.info("[mesh-token] {} joins through the onion {}. {}", d.domain(), d.loginServer(),
+                        MeshTokenPayload.ONION_NOTE);
+            }
+        }
     }
 
     public boolean isEnabled() {
@@ -158,6 +164,9 @@ public class MeshTokenService {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("domain", d.domain());
             m.put("loginServer", d.loginServer());
+            if (MeshTokenPayload.isOnionLogin(d.loginServer())) {
+                m.put("note", MeshTokenPayload.ONION_NOTE);
+            }
             ds.add(m);
         }
         out.put("domains", ds);

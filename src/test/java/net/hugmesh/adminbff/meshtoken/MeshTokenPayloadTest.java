@@ -82,6 +82,52 @@ class MeshTokenPayloadTest {
                 .doesNotThrowAnyException();
     }
 
+    /** The Studio's {@code ONION_EXAMPLE}: a valid v3 address made from a made-up key. */
+    static final String ONION = "jhbnhua6kdvln3elglvmwjddbhqeobiunswe4xzu5xij2dlb2fwx6fad.onion";
+
+    static MeshTokenPayload login(String url) {
+        return with(a -> { a[6] = url; return a; });
+    }
+
+    @Test
+    void aTorV3OnionLoginServerPasses_outsideTheAccessDomain_overPlainHttp() {
+        for (String url : new String[] {
+                "http://" + ONION + ":8080", "http://" + ONION, "http://" + ONION + "/",
+                "https://" + ONION + ":443", "http://hs." + ONION + ":8080"}) {
+            assertThatCode(() -> login(url).check(NOW)).as(url).doesNotThrowAnyException();
+            assertThat(MeshTokenPayload.isOnionLogin(url)).as(url).isTrue();
+        }
+        assertThat(MeshTokenPayload.isOnionLogin("https://hs.hugmesh.net")).isFalse();
+    }
+
+    @Test
+    void anOnionThatIsNotAValidV3Address_isRefused() {
+        String name = ONION.substring(0, 56);
+        refused(login("http://" + name.substring(1) + ".onion:8080"), "55 characters");
+        refused(login("http://" + name + "a.onion:8080"), "57 characters");
+        refused(login("http://" + ONION.toUpperCase(java.util.Locale.ROOT) + ":8080"), "upper case");
+        refused(login("http://" + name.substring(0, 55).toUpperCase(java.util.Locale.ROOT) + name.charAt(55)
+                + ".onion"), "upper case address, lower-case suffix");
+        refused(login("http://" + ONION + ":8080/headscale"), "a path");
+        refused(login("http://" + ONION + ":8080 --ssh"), "flag smuggling");
+        refused(login("http://expyuzz4wqqyqhjn.onion"), "v2 address");
+        refused(login("http://" + name.substring(0, 55) + (name.charAt(55) == 'a' ? 'b' : 'a') + ".onion"),
+                "a mistyped character fails the checksum");
+        refused(login("http://" + name.substring(0, 55) + "1.onion"), "outside the base32 alphabet");
+        refused(login("http://-x." + ONION), "a bad name in front");
+        refused(login("http://" + ONION + ":0"), "port 0");
+        refused(login("http://" + ONION + ":65536"), "port above 65535");
+        refused(login("ftp://" + ONION), "another scheme");
+    }
+
+    @Test
+    void plainHttpStaysRefusedForEveryHostThatIsNotAnOnion() {
+        refused(login("http://hs.hugmesh.net:8080"), "http to a host in the domain");
+        refused(login("http://hugmesh.net"), "http to the domain itself");
+        refused(login("http://onion.hugmesh.net"), "a host merely named onion");
+        refused(login("https://hs.hugmesh.net:70000"), "port above 65535");
+    }
+
     @Test
     void toString_neverPrintsTheAuthKey() {
         assertThat(ok().toString()).doesNotContain(MeshTokenFixtures.GOLDEN_AUTH_KEY).contains("<redacted>");
