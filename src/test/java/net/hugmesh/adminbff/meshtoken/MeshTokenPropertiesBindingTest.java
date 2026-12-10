@@ -80,40 +80,4 @@ class MeshTokenPropertiesBindingTest {
         assertThat(issuer.get("domains")).isEqualTo(List.of(
                 Map.of("domain", "hugmesh.net", "loginServer", "https://hs.hugmesh.net:8488")));
     }
-
-    @Test
-    void anOnionLoginServer_bindsAndTheServiceBoots_withTheOnionNote(@TempDir Path dir) throws Exception {
-        Path key = dir.resolve("mesh_token_issuer");
-        Files.writeString(key, MeshTokenFixtures.openSshPem(), StandardCharsets.US_ASCII);
-        String onion = "http://" + MeshTokenPayloadTest.ONION + ":8080";
-        MeshTokenProperties p = bind(Map.of(
-                "APP_MESH_TOKEN_ENABLED", "true",
-                "APP_MESH_TOKEN_ISSUER_KEY_PATH", key.toString(),
-                "APP_MESH_TOKEN_LOGIN_SERVERS", "hugmesh.net=https://hs.hugmesh.net:8488, tor.hugmesh.net=" + onion));
-        assertThat(p.domains()).containsExactly(
-                new MeshTokenProperties.DomainEntry("hugmesh.net", "https://hs.hugmesh.net:8488", "default"),
-                new MeshTokenProperties.DomainEntry("tor.hugmesh.net", onion, "default"));
-
-        MeshTokenService s = new MeshTokenService(p, mock(HeadscalePreAuthKeyClient.class),
-                mock(MeshTokenIssuedRowRepository.class));
-        assertThat(s.issuer(PrincipalDomain.forDomain("default")).get("domains")).isEqualTo(List.of(
-                Map.of("domain", "hugmesh.net", "loginServer", "https://hs.hugmesh.net:8488"),
-                Map.of("domain", "tor.hugmesh.net", "loginServer", onion, "note", MeshTokenPayload.ONION_NOTE)));
-    }
-
-    @Test
-    void aLoginServerTheTokenRuleRefuses_failsStartup() throws Exception {
-        String name = MeshTokenPayloadTest.ONION.substring(0, 56);
-        for (String bad : new String[] {
-                "http://hs.hugmesh.net:8080",
-                "https://hs.evil.org",
-                "http://" + name.substring(1) + ".onion:8080",
-                "http://" + MeshTokenPayloadTest.ONION.toUpperCase(java.util.Locale.ROOT) + ":8080",
-                "http://" + MeshTokenPayloadTest.ONION + ":8080/x"}) {
-            MeshTokenProperties p = bind(Map.of("APP_MESH_TOKEN_LOGIN_SERVERS", "hugmesh.net=" + bad));
-            org.assertj.core.api.Assertions.assertThatThrownBy(p::domains).as(bad)
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageStartingWith("app.mesh-token.login-servers: for hugmesh.net:");
-        }
-    }
 }

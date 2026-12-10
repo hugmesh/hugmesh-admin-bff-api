@@ -917,9 +917,7 @@ app:
     mesh: "${APP_MESH_TOKEN_MESH:hugmesh-local}"
     # Ed25519 private key, OpenSSH (ssh-keygen -t ed25519 -N '') or PKCS#8 PEM
     issuer-key-path: "${APP_MESH_TOKEN_ISSUER_KEY_PATH:}"
-    # <access domain>=<https://host[:port]>[,...]; host = the domain or a name under it,
-    # or a Tor v3 onion http(s)://<56 characters>.onion[:port] (e.g. the stack's headscale
-    # door http://<onion>:8080); the joining node then needs a route into Tor
+    # <access domain>=<https://host[:port]>[,...]; host = the domain or a name under it
     login-servers: "${APP_MESH_TOKEN_LOGIN_SERVERS:}"
     # <access domain>=<tenant brand>[,...]; an unlisted domain belongs to brand "default"
     domain-brands: "${APP_MESH_TOKEN_DOMAIN_BRANDS:}"
