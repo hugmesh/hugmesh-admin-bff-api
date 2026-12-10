@@ -203,8 +203,12 @@ public class MemberCreateService {
         props.putAll(Map.of(MUST_CHANGE, "1"));
         Map<String, Object> body = new LinkedHashMap<>(user);
         body.put("properties", props);
+        // A user can write their own properties (hugmesh-games#59), so the gate user-bff trusts is
+        // Casdoor's own needUpdatePassword, which a user cannot clear. The property stays for older
+        // user-bff builds.
+        body.put("needUpdatePassword", true);
         return http.post().uri(u -> u.path("/api/update-user").queryParam("id", organization + "/" + name)
-                        .queryParam("columns", "properties").build())
+                        .queryParam("columns", "properties,need_update_password").build())
                 .bodyValue(body).retrieve().bodyToMono(Map.class)
                 .flatMap(r -> requireOk("update-user(properties)", r));
     }
@@ -311,6 +315,7 @@ public class MemberCreateService {
         user.put("email", email == null || email.isBlank() ? name + "@members.invalid" : email.trim());
         user.put("registerType", "Add User");
         user.put("properties", Map.of(MUST_CHANGE, "1"));
+        user.put("needUpdatePassword", true);
         if (signupApplication != null && !signupApplication.isBlank()) {
             user.put("signupApplication", signupApplication);
         }
