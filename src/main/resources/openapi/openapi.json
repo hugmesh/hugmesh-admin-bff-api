@@ -4044,6 +4044,28 @@
         "tags" : [ "backup-controller" ],
         "summary" : "Start restore",
         "operationId" : "backupStartRestore",
+        "parameters" : [ {
+          "name" : "X-Backup-StepUp",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "bff_session",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
