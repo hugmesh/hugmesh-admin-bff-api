@@ -5,6 +5,8 @@ import io.fabric8.kubernetes.api.model.ConfigMapBuilder;
 import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.api.model.OwnerReference;
 import io.fabric8.kubernetes.api.model.OwnerReferenceBuilder;
+import io.fabric8.kubernetes.api.model.Secret;
+import io.fabric8.kubernetes.api.model.SecretBuilder;
 import io.fabric8.kubernetes.api.model.batch.v1.Job;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
@@ -74,7 +76,15 @@ public class Fabric8ImageJobLauncher implements ImageJobLauncher {
     private final ClientFactory clientFactory;
     private final String namespace;
 
+    /** Per-build host-key Secret ({@code image-gen-host-<buildId>}, generator#368); OFF by default. */
+    private final boolean hostKeySecret;
+
     public Fabric8ImageJobLauncher(ClientFactory clientFactory, String namespace) {
+        this(clientFactory, namespace, false);
+    }
+
+    public Fabric8ImageJobLauncher(ClientFactory clientFactory, String namespace, boolean hostKeySecret) {
+        this.hostKeySecret = hostKeySecret;
         this.clientFactory = clientFactory;
         this.namespace = (namespace == null || namespace.isBlank()) ? "hugmesh-backend" : namespace;
     }
@@ -152,6 +162,18 @@ public class Fabric8ImageJobLauncher implements ImageJobLauncher {
             ConfigMap createdConfigMap = specConfigMap == null ? null
                     : client.resource(specConfigMap).inNamespace(namespace).create();
 
+            // 1b. The per-build host-key Secret (generator#368), when enabled: BEFORE the Job so the
+            //     optional host-key volume finds it. The private key lives only in this Secret.
+            Secret hostSecret = null;
+            if (hostKeySecret) {
+                try {
+                    hostSecret = client.resource(buildHostKeySecret(buildId)).inNamespace(namespace).create();
+                } catch (RuntimeException e) {
+                    rollbackSpecConfigMap(client, createdConfigMap, buildId);
+                    throw e;
+                }
+            }
+
             // 2. The Job. On failure, best-effort delete the ConfigMap we just created so a
             //    failed launch leaves nothing behind (the ownerRef reap never got wired).
             Job createdJob;
@@ -159,8 +181,10 @@ public class Fabric8ImageJobLauncher implements ImageJobLauncher {
                 createdJob = client.resource(job).inNamespace(namespace).create();
             } catch (RuntimeException e) {
                 rollbackSpecConfigMap(client, createdConfigMap, buildId);
+                rollbackHostSecret(client, hostSecret, buildId);
                 throw e;
             }
+            ownHostSecretByJob(client, hostSecret, createdJob, buildId);
 
             String name = createdJob.getMetadata() == null
                     ? "hugmesh-image-gen-" + buildId
@@ -175,6 +199,49 @@ public class Fabric8ImageJobLauncher implements ImageJobLauncher {
                     createdConfigMap == null ? "none (legacy)" : createdConfigMap.getMetadata().getName(),
                     namespace);
             return name;
+        }
+    }
+
+    /** The Secret {@code image-gen-host-<buildId>} holding {@code host_private_key} (+ the public line). */
+    private static Secret buildHostKeySecret(String buildId) {
+        HostKeyGenerator.HostKey k = HostKeyGenerator.generate("hugmesh-host-" + buildId);
+        return new SecretBuilder()
+                .withNewMetadata().withName("image-gen-host-" + buildId)
+                .addToLabels("app.kubernetes.io/managed-by", "hugmesh-admin-bff")
+                .addToLabels("hugmesh.net/image-build", buildId).endMetadata()
+                .withType("Opaque")
+                .addToStringData("host_private_key", k.privatePem())
+                .addToStringData("host_public_key", k.publicLine())
+                .build();
+    }
+
+    /** Best-effort: the Job's TTL reap GC-cascades the Secret; failure only logs (build is running). */
+    private void ownHostSecretByJob(KubernetesClient client, Secret created, Job createdJob, String buildId) {
+        if (created == null || created.getMetadata() == null) {
+            return;
+        }
+        String name = created.getMetadata().getName();
+        try {
+            OwnerReference ownerRef = new OwnerReferenceBuilder()
+                    .withApiVersion("batch/v1").withKind("Job")
+                    .withName(createdJob.getMetadata().getName())
+                    .withUid(createdJob.getMetadata().getUid()).build();
+            client.secrets().inNamespace(namespace).withName(name)
+                    .edit(sec -> new SecretBuilder(sec).editMetadata().addToOwnerReferences(ownerRef).endMetadata().build());
+        } catch (Exception e) {
+            log.warn("[imagegen] best-effort ownerReference patch of host-key Secret '{}' (build {}) failed;"
+                    + " delete it by name if it outlives the Job: {}", name, buildId, e.toString());
+        }
+    }
+
+    private void rollbackHostSecret(KubernetesClient client, Secret created, String buildId) {
+        if (created == null || created.getMetadata() == null) {
+            return;
+        }
+        try {
+            client.secrets().inNamespace(namespace).withName(created.getMetadata().getName()).delete();
+        } catch (Exception e) {
+            log.warn("[imagegen] rollback delete of host-key Secret (build {}) failed: {}", buildId, e.toString());
         }
     }
 
