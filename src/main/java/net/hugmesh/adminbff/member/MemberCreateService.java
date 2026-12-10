@@ -16,7 +16,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
@@ -110,6 +114,99 @@ public class MemberCreateService {
                 .then(addRoles(name, roles))
                 .doOnSuccess(v -> log.info("[member-create] created {}/{} with {} role(s)", organization, name, roles.size()))
                 .thenReturn(new Created(name, generated ? pw : null, roles, true));
+    }
+
+    /** What a password reset answers: the member, and the generated password when the caller typed none. */
+    public record Reset(String username, String password, boolean mustChangePassword) {}
+
+    /** The roles a reset checks the target for: holding one the actor may not hand out protects the account. */
+    static final List<String> GUARDED_ROLES = List.of("MOD", "ADMIN", "SUPERADMIN", "FLEET_ADMIN");
+
+    /**
+     * Give an EXISTING member a new first password and flag it {@code must_change_password}, so the person picks
+     * their own at the next sign-in. Only for an account the actor could have created: every guarded role the
+     * member holds must be one the actor may hand out (a moderator cannot take over an admin's account), a Casdoor
+     * administrator is refused to everyone but a superadmin, and nobody resets their own password here (the
+     * profile page asks for the current one).
+     */
+    public Mono<Reset> resetPassword(Set<String> actorRoles, String actorName, String user, String password) {
+        if (http == null) {
+            return Mono.error(ApiException.serviceUnavailable("password resets are not enabled (casdoor.admin.enabled=false)"));
+        }
+        String name = user == null ? "" : user.trim().toLowerCase(Locale.ROOT);
+        if (!NAME.matcher(name).matches()) {
+            return Mono.error(ApiException.badRequest("unknown username"));
+        }
+        if (name.equalsIgnoreCase(actorName == null ? "" : actorName.trim())) {
+            return Mono.error(ApiException.forbidden("change your own password on your profile page"));
+        }
+        boolean generated = password == null || password.isBlank();
+        String pw = generated ? generate() : password;
+        if (pw.length() < 12 || pw.length() > 128) {
+            return Mono.error(ApiException.badRequest("password must be 12 to 128 characters"));
+        }
+        if (pw.chars().anyMatch(Character::isWhitespace)) {
+            return Mono.error(ApiException.badRequest("password must not contain spaces"));
+        }
+        return member(name)
+                .flatMap(u -> mayReset(actorRoles, name, u).thenReturn(u))
+                .flatMap(u -> setPassword(name, pw).then(flagMustChange(name, u)))
+                .doOnSuccess(v -> log.info("[member-reset] new first password for {}/{}", organization, name))
+                .thenReturn(new Reset(name, generated ? pw : null, true));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Mono<Map<String, Object>> member(String name) {
+        return http.get().uri(u -> u.path("/api/get-user").queryParam("id", organization + "/" + name).build())
+                .retrieve().bodyToMono(Map.class)
+                .flatMap(b -> b.get("data") instanceof Map<?, ?> d ? Mono.just((Map<String, Object>) d)
+                        : Mono.<Map<String, Object>>error(ApiException.notFound("no member named '" + name + "'")));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Mono<Void> mayReset(Set<String> actorRoles, String name, Map<String, Object> user) {
+        if (Boolean.TRUE.equals(user.get("isAdmin")) && !actorRoles.contains("SUPERADMIN")) {
+            return Mono.error(ApiException.forbidden("only a superadmin may reset this account's password"));
+        }
+        Set<String> allowed = grantable(actorRoles);
+        String member = organization + "/" + name;
+        List<String> guarded = GUARDED_ROLES.stream().filter(r -> !allowed.contains(r)).toList();
+        return Flux.fromIterable(guarded)
+                .concatMap(r -> http.get().uri(u -> u.path("/api/get-role").queryParam("id", organization + "/ROLE_" + r).build())
+                        .retrieve().bodyToMono(Map.class)
+                        .map(b -> b.get("data") instanceof Map<?, ?> d
+                                && ((List<Object>) ((Map<String, Object>) d).getOrDefault("users", List.of())).contains(member))
+                        .filter(Boolean::booleanValue)
+                        .map(held -> r))
+                .next()
+                .flatMap(r -> Mono.<Void>error(ApiException.forbidden(
+                        "you may not reset the password of a member who holds " + r)));
+    }
+
+    private Mono<Void> setPassword(String name, String pw) {
+        // Casdoor reads set-password ONLY from a urlencoded form; as an administrator it needs no old password.
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("userOwner", organization);
+        form.add("userName", name);
+        form.add("oldPassword", "");
+        form.add("newPassword", pw);
+        return http.post().uri("/api/set-password")
+                .body(BodyInserters.fromFormData(form))
+                .retrieve().bodyToMono(Map.class)
+                .flatMap(r -> requireOk("set-password", r));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Mono<Void> flagMustChange(String name, Map<String, Object> user) {
+        Map<String, Object> props = user.get("properties") instanceof Map<?, ?> p
+                ? new LinkedHashMap<>((Map<String, Object>) p) : new LinkedHashMap<>();
+        props.putAll(Map.of(MUST_CHANGE, "1"));
+        Map<String, Object> body = new LinkedHashMap<>(user);
+        body.put("properties", props);
+        return http.post().uri(u -> u.path("/api/update-user").queryParam("id", organization + "/" + name)
+                        .queryParam("columns", "properties").build())
+                .bodyValue(body).retrieve().bodyToMono(Map.class)
+                .flatMap(r -> requireOk("update-user(properties)", r));
     }
 
     /** Give an existing member one role the actor may hand out (never USER-less lock-outs: USER cannot be revoked). */

@@ -4488,6 +4488,63 @@
         }
       }
     },
+    "/bff/admin/members/{user}/password" : {
+      "post" : {
+        "tags" : [ "member-create-controller" ],
+        "summary" : "Give an existing member a new first password (must be changed at the next sign-in)",
+        "operationId" : "memberResetPassword",
+        "parameters" : [ {
+          "name" : "user",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-MemberCreate-StepUp",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "bff_session",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Reset"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/members/roles/{role}/{user}" : {
       "post" : {
         "tags" : [ "member-create-controller" ],
@@ -13296,6 +13353,30 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "mustChangePassword" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ResetRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "maxLength" : 128,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "Reset" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
           },
           "mustChangePassword" : {
             "type" : "boolean"
