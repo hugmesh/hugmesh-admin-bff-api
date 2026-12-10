@@ -77,17 +77,4 @@ class RoleTierResolverTest {
         when(casdoor.getRoleMembers("ROLE_MOD")).thenReturn(Mono.just(List.of("org/max")));
         StepVerifier.create(resolver.tiers()).assertNext(t -> assertThat(t).containsEntry("max", "moderator")).verifyComplete();
     }
-
-    @Test
-    void stored_roles_name_the_tier_without_any_casdoor_client() {
-        assertThat(RoleTierResolver.tierFromStored("superadmin")).isEqualTo("superadmin");
-        assertThat(RoleTierResolver.tierFromStored("user, ADMIN")).isEqualTo("admin");
-        assertThat(RoleTierResolver.tierFromStored("ROLE_MOD,user")).isEqualTo("moderator");
-        assertThat(RoleTierResolver.tierFromStored("mod,admin")).as("the most senior wins").isEqualTo("admin");
-        assertThat(RoleTierResolver.tierFromStored("user,games_admin,fleet_admin")).as("service admins are not staff tiers").isEqualTo("member");
-        assertThat(RoleTierResolver.tierFromStored(null)).isEqualTo("member");
-        assertThat(RoleTierResolver.tierFromStored("")).isEqualTo("member");
-        assertThat(RoleTierResolver.higher("member", "moderator")).isEqualTo("moderator");
-        assertThat(RoleTierResolver.higher("admin", "moderator")).isEqualTo("admin");
-    }
 }

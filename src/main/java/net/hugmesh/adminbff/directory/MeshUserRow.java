@@ -17,6 +17,5 @@ public record MeshUserRow(@Id @Column("id") String id,
                           @Column("account_issuer") String accountIssuer,
                           @Column("casdoor_sub") String casdoorSub,
                           @Column("provider") String provider,
-                          @Column("handle") String handle,
-                          @Column("roles") String roles) {
+                          @Column("handle") String handle) {
 }
