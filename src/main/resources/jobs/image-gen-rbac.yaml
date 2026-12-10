@@ -87,16 +87,6 @@ rules:
   - apiGroups: [""]
     resources: ["configmaps"]
     verbs: ["create", "get", "patch", "delete"]
-  # Per-build host-key Secret (hugmesh-generator#368), used ONLY when imagegen.launch.host-key-secret=true
-  # (default false; leave this rule applied or not accordingly). CREATE ONLY, on purpose: Kubernetes RBAC
-  # cannot pin a prefix, so get/patch/delete would let this ServiceAccount read or alter EVERY Secret in
-  # the namespace. Consequences, accepted for now: the launcher's best-effort ownerReference patch and
-  # its failed-launch rollback delete are refused (403, logged), so image-gen-host-<buildId> Secrets are
-  # reaped by an operator/CronJob, not by the Job TTL. Before enabling the flag in production, add an
-  # admission pin (names must start with image-gen-host-) alongside jobs/image-gen-admission.yaml.
-  - apiGroups: [""]
-    resources: ["secrets"]
-    verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
