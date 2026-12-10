@@ -1016,6 +1016,74 @@
         }
       }
     },
+    "/bff/admin/domains/{domain}/pages" : {
+      "get" : {
+        "tags" : [ "content-edit-controller" ],
+        "summary" : "A domain's public pages",
+        "operationId" : "domainPagesGet",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "content-edit-controller" ],
+        "summary" : "Propose a domain's public pages",
+        "operationId" : "domainPagesPut",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PagesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/domains/{clusterDomain}" : {
       "get" : {
         "tags" : [ "domain-registry-controller" ],
@@ -1227,6 +1295,88 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/BackupDestination"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/apps/{app}/attributes" : {
+      "get" : {
+        "tags" : [ "content-edit-controller" ],
+        "summary" : "An app's editable settings",
+        "operationId" : "appAttributesGet",
+        "parameters" : [ {
+          "name" : "app",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "content-edit-controller" ],
+        "summary" : "Propose an app's settings",
+        "operationId" : "appAttributesPut",
+        "parameters" : [ {
+          "name" : "app",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AttributesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
                 }
               }
             }
@@ -11040,6 +11190,38 @@
           }
         }
       },
+      "PageBody" : {
+        "required" : [ "html", "slug", "title" ],
+        "type" : "object",
+        "properties" : {
+          "slug" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "html" : {
+            "type" : "string"
+          },
+          "audience" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PagesRequest" : {
+        "required" : [ "pages" ],
+        "type" : "object",
+        "properties" : {
+          "pages" : {
+            "maxItems" : 12,
+            "minItems" : 0,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PageBody"
+            }
+          }
+        }
+      },
       "UpdateDomainRequest" : {
         "type" : "object",
         "properties" : {
@@ -11263,6 +11445,18 @@
           "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "AttributesRequest" : {
+        "required" : [ "values" ],
+        "type" : "object",
+        "properties" : {
+          "values" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "object"
+            }
           }
         }
       },
