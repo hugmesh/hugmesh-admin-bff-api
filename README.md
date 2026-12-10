@@ -141,7 +141,7 @@ below were refreshed on 2026-10-07, and the known gap this section once named in
 **Ecosystem baseline.** Spring **Boot 4.0.7** / Spring Cloud **2025.1.2** on
 **Java 25 LTS**. Shared Maven artifacts:
 
-- `net.hugmesh:hugmesh-parent:2.9.0-beta.1` — the metapom (child of
+- `net.hugmesh:hugmesh-parent:2.10.0-beta.3` — the metapom (child of
   `spring-boot-starter-parent:4.0.7`; manages testcontainers 2.0.5);
 - `net.hugmesh:hugmesh-commons:2.2.0-beta.1` (managed by the parent BOM) — shared
   security/tenancy/web (`net.hugmesh.commons.*`);
@@ -275,7 +275,7 @@ flowchart TD
 | **Tier / namespace** | backend (`hugmesh-backend`) |
 | **Framework** | Spring Boot **4.0.7** (reactive **WebFlux**), Spring Cloud **2025.1.2**, **Java 25 LTS** |
 | **AuthN** | Casdoor OAuth2 **resource server** — validates the Casdoor JWT presented at the backend tier (the gateway swaps the browser's opaque `bff_` session → the internal custody JWT before it reaches here) |
-| **Shared libs** | `hugmesh-parent:2.9.0-beta.1` (metapom) → `hugmesh-commons:2.2.0-beta.1` (security/tenancy/web) + `hugmesh-auth-core:2.6.0-beta.1` (shared account/session/MFA/Casdoor-admin + the BFF-JWT-custody seam; consumed by user-bff + admin-bff only) |
+| **Shared libs** | `hugmesh-parent:2.10.0-beta.3` (metapom) → `hugmesh-commons:2.3.0-beta.1` (security/tenancy/web) + `hugmesh-auth-core:2.7.0-beta.4` (shared account/session/MFA/Casdoor-admin + the BFF-JWT-custody seam; consumed by user-bff + admin-bff only) |
 | **Persistence** | config Postgres over **R2DBC** (runtime, non-blocking); **Liquibase** owns schema (JDBC, migrations only) |
 | **Other stores** | **ClickHouse** (usage analytics, best-effort), **Kafka** (usage-event bus, optional), **Cassandra** (best-effort route-access mirror the gateways poll) |
 | **Image / CI** | multi-stage Dockerfile (temurin 25), `:8080`; built + pushed to the in-cluster GitLab registry by `.gitlab-ci.yml`, which also runs the platform OWASP pen-test stages (SCA + DAST + nuclei) — see [CI & pen-test stages](#ci--pen-test-stages). **CI is GitLab**; one GitHub Actions workflow (`.github/workflows/release.yml`) also pushes to GHCR (`:main` on every push to main; `:<version>` + `:beta` on a `vX.Y.Z-beta.N` tag cut from main; `:<version>` + `:X.Y` (+ `:latest` on the newest line) on a `vX.Y.Z` tag cut from `release/X.Y`). Images carry **no** KEYS material |
@@ -437,7 +437,7 @@ The security, tenancy and web building blocks above come from the org's shared M
 artifacts (`hugmesh-parent` on `2.9.0-beta.1`, `hugmesh-commons` on `2.2.0-beta.1`,
 `hugmesh-auth-core` on `2.6.0-beta.1`), not from per-repo copies:
 
-1. **Parent POM →** `net.hugmesh:hugmesh-parent:2.9.0-beta.1`, a child of
+1. **Parent POM →** `net.hugmesh:hugmesh-parent:2.10.0-beta.3`, a child of
    `spring-boot-starter-parent:4.0.7`, so the Spring Boot dependency and plugin
    management comes with it. The parent holds the reactive-BFF `<dependencies>`
    (webflux, actuator, security, oauth2-resource-server, validation, R2DBC + Liquibase +
