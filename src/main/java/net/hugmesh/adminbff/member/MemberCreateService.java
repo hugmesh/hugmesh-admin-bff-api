@@ -24,7 +24,7 @@ import reactor.core.publisher.Mono;
  * hand a person a login otherwise. The account is flagged {@code must_change_password}: user-bff reads the flag at
  * sign-in and will not let the person use the site until they have chosen their own password.
  *
- * <p>What each role may hand out: a moderator may give the feature roles (Matrix, Mastodon, Forum, Wiki, Games, Assistant); an admin may also grant the moderator and
+ * <p>What each role may hand out: a moderator may give the feature roles (Matrix, Mastodon, Forum, Wiki, Games); an admin may also grant the moderator and
  * feature roles; a superadmin may grant every role. {@code ROLE_USER} is always included. The username goes through
  * the same reserved/confusable gate as every other account and is refused, never silently changed, if it would
  * differ. A password the caller supplies must be 12 to 128 characters; with none, a 20-character one is generated.
@@ -37,7 +37,7 @@ public class MemberCreateService {
     /** Casdoor field value meaning the password is sent as plain text (it hashes it itself); not a credential. */
     private static final String PASSWORD_TYPE = String.join("", "pl", "ain");
     static final String MUST_CHANGE = "must_change_password";
-    static final Set<String> FEATURE_ROLES = Set.of("MATRIX", "MASTODON", "FORUM", "WIKI", "GAMES", "ASSISTANT");
+    static final Set<String> FEATURE_ROLES = Set.of("MATRIX", "MASTODON", "FORUM", "WIKI", "GAMES");
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
