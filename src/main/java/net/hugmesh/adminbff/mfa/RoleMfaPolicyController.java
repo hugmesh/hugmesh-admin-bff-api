@@ -9,7 +9,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
 import java.util.Collections;
-import net.hugmesh.adminbff.account.RegistrationDomainResolver;
 import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.security.PrincipalDomain;
 import net.hugmesh.commons.web.ApiException;
@@ -55,13 +54,10 @@ public class RoleMfaPolicyController {
 
     private final RoleMfaPolicyService policies;
     private final DomainRegistry domainRegistry;
-    private final RegistrationDomainResolver registrationDomains;
 
-    public RoleMfaPolicyController(RoleMfaPolicyService policies, DomainRegistry domainRegistry,
-            RegistrationDomainResolver registrationDomains) {
+    public RoleMfaPolicyController(RoleMfaPolicyService policies, DomainRegistry domainRegistry) {
         this.policies = policies;
         this.domainRegistry = domainRegistry;
-        this.registrationDomains = registrationDomains;
     }
 
     /** Response envelope for the listing. */
@@ -141,17 +137,7 @@ public class RoleMfaPolicyController {
             return PrincipalDomain.superadminFor(requested);
         }
         if (PrincipalDomain.NO_DOMAIN.equals(scope.domain())) {
-            // A native-login admin has no Casdoor JWT, hence no issuer-derived domain. On a
-            // single-brand (or pinned) deployment the registration resolver's fallback() is
-            // that one real brand, the same answer the allowlist uses (#111); on a
-            // multi-brand mesh with no pin it is NO_DOMAIN again and the read stays refused.
-            String fallback = registrationDomains.fallback();
-            if (PrincipalDomain.NO_DOMAIN.equals(fallback)) {
-                throw ApiException.forbidden("cannot resolve the caller's domain from the validated issuer");
-            }
-            scope = scope.superadmin()
-                    ? PrincipalDomain.superadminFor(fallback)
-                    : PrincipalDomain.forDomain(fallback);
+            throw ApiException.forbidden("cannot resolve the caller's domain from the validated issuer");
         }
         if (named && !requested.equals(scope.domain())) {
             throw ApiException.forbidden("an admin may only act on their own domain");

@@ -76,7 +76,6 @@ class RoleMfaPolicyEnforcementFilterTest {
     @MockitoBean RoleMfaPolicyService service;
     @MockitoBean MfaStepUpService mfaStepUp;
     @MockitoBean ReactiveJwtDecoder jwtDecoder;
-    @MockitoBean net.hugmesh.adminbff.account.RegistrationDomainResolver registrationDomains;
 
     WebTestClient web;
 
