@@ -74,11 +74,12 @@ public class ImageGenConfig {
     @Bean
     @ConditionalOnProperty(name = "imagegen.launch.enabled", havingValue = "true")
     ImageJobLauncher fabric8ImageJobLauncher(
-            @Value("${imagegen.launch.namespace:hugmesh-backend}") String namespace) {
+            @Value("${imagegen.launch.namespace:hugmesh-backend}") String namespace,
+            @Value("${imagegen.launch.host-key-secret:false}") boolean hostKeySecret) {
         // Lazy client: built on first apply, not at boot — a transient API-server outage must
         // not brick the BFF. The in-cluster ServiceAccount / kubeconfig is auto-discovered by
         // the fabric8 default config.
         Fabric8ImageJobLauncher.ClientFactory factory = () -> new KubernetesClientBuilder().build();
-        return new Fabric8ImageJobLauncher(factory, namespace);
+        return new Fabric8ImageJobLauncher(factory, namespace, hostKeySecret);
     }
 }

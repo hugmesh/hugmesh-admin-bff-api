@@ -112,6 +112,11 @@ spec:
             # authorized_keys and READS the private key ONLY from this mount — it is never
             # written to an artifact, never returned to the BFF, never logged.
             - { name: dial-key, mountPath: /secrets/dial, readOnly: true }
+            # The device's SSH HOST private key (hugmesh-generator#368), from the per-build Secret
+            # image-gen-host-${BUILD_ID} (OPTIONAL: absent => the worker reports no host key, as
+            # before). Read-only; the worker derives the PUBLIC half + fingerprint and reports only
+            # those. Same discipline as the dial key: never written to an artifact or logged.
+            - { name: host-key, mountPath: /secrets/host, readOnly: true }
           resources:
             requests: { cpu: "500m", memory: "1Gi" }
             limits:   { cpu: "2",    memory: "4Gi" }
@@ -140,4 +145,9 @@ spec:
         - name: dial-key
           secret:
             secretName: device-ssh-${DEVICE_ID}   # ESO-synced from Vault ${VAULT_REF}
+            optional: true
+        # Keyed by BUILD id (#368): the device's host identity belongs to this build alone.
+        - name: host-key
+          secret:
+            secretName: image-gen-host-${BUILD_ID}
             optional: true
