@@ -142,4 +142,29 @@ class DeviceDialIdentityTest {
                     .doesNotContain("${DEVICE_ID}").doesNotContain("${VAULT_REF}");
         }
     }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void renderedJob_mountsTheOptionalPerBuildHostKeySecret_readOnly() {
+        for (String spec : new String[] {null, "{\"platform\":\"rpi5\"}"}) {
+            String m = orch.renderManifest(build(BUILD_ID, spec));
+            Map<String, Object> job = jobDoc(m);
+            Map<String, Object> vol = null;
+            for (Map<String, Object> v : (List<Map<String, Object>>) podSpec(job).get("volumes")) {
+                if ("host-key".equals(v.get("name"))) vol = (Map<String, Object>) v.get("secret");
+            }
+            assertThat(vol).isNotNull()
+                    .containsEntry("secretName", "image-gen-host-" + BUILD_ID)
+                    .containsEntry("optional", true);
+            List<Map<String, Object>> containers = (List<Map<String, Object>>) podSpec(job).get("containers");
+            Map<String, Object> mount = null;
+            for (Map<String, Object> vm : (List<Map<String, Object>>) containers.get(0).get("volumeMounts")) {
+                if ("host-key".equals(vm.get("name"))) mount = vm;
+            }
+            assertThat(mount).isNotNull()
+                    .containsEntry("mountPath", "/secrets/host")
+                    .containsEntry("readOnly", true);
+            assertThat(m).doesNotContain("${BUILD_ID}");
+        }
+    }
 }
