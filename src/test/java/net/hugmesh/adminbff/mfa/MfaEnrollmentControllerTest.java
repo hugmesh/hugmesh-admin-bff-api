@@ -92,6 +92,7 @@ class MfaEnrollmentControllerTest {
     @Test
     void removeFactor_withoutFreshStepUp_is403_andNeverRemoves() {
         when(stepUp.enabled()).thenReturn(true);
+        when(service.isPendingFactor("sub-x", "f1")).thenReturn(Mono.just(false));
         when(stepUp.isFresh(any())).thenReturn(Mono.just(false));
         asUser("sub-x").delete().uri("/bff/mfa/factors/f1")
                 .exchange().expectStatus().isForbidden();
@@ -101,6 +102,7 @@ class MfaEnrollmentControllerTest {
     @Test
     void removeFactor_withFreshStepUp_removes_andConsumesFreshness() {
         when(stepUp.enabled()).thenReturn(true);
+        when(service.isPendingFactor("sub-x", "f1")).thenReturn(Mono.just(false));
         when(stepUp.isFresh(any())).thenReturn(Mono.just(true));
         when(stepUp.consume(any())).thenReturn(Mono.empty());
         when(service.removeFactor("sub-x", "f1")).thenReturn(Mono.just(true));
@@ -109,6 +111,20 @@ class MfaEnrollmentControllerTest {
                 .expectBody().jsonPath("$.removed").isEqualTo(true);
         verify(service).removeFactor("sub-x", "f1");
         verify(stepUp).consume(any());
+    }
+
+    @Test
+    void removeFactor_unfinishedEnrolment_needsNoStepUp() {
+        // A factor whose enrolment never completed protects nothing yet, so removing it
+        // must not demand a step-up the user cannot pass (hugmesh-auth-core#39).
+        when(stepUp.enabled()).thenReturn(true);
+        when(service.isPendingFactor("sub-x", "f1")).thenReturn(Mono.just(true));
+        when(service.removeFactor("sub-x", "f1")).thenReturn(Mono.just(true));
+        asUser("sub-x").delete().uri("/bff/mfa/factors/f1")
+                .exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.removed").isEqualTo(true);
+        verify(stepUp, never()).isFresh(any());
+        verify(service).removeFactor("sub-x", "f1");
     }
 
     @Test
