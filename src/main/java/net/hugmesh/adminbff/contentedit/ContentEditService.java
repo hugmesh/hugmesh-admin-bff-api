@@ -78,29 +78,32 @@ public class ContentEditService {
     public Mono<List<Page>> pages(String domain) {
         requireDomain(domain);
         RepoWriter.Location at = pagesAt(domain);
-        return writer.read(at, PAGES_DIR + "index.json").flatMap(idx -> {
-            if (idx.isEmpty()) {
-                return Mono.just(List.<Page>of());
+        return writer.read(at, PAGES_DIR + "index.json").flatMap(idx -> pagesFrom(at, idx));
+    }
+
+    /** The pages named by an index.json (none when it is absent or unreadable), each with its body. */
+    private Mono<List<Page>> pagesFrom(RepoWriter.Location at, java.util.Optional<String> idx) {
+        if (idx.isEmpty()) {
+            return Mono.just(List.<Page>of());
+        }
+        JsonNode root;
+        try {
+            root = mapper.readTree(idx.get());
+        } catch (Exception e) {
+            return Mono.just(List.<Page>of());
+        }
+        List<Page> heads = new ArrayList<>();
+        for (JsonNode n : root.path("pages")) {
+            Page p = new Page(n.path("slug").asText(""), n.path("title").asText(""), "",
+                    n.path("audience").asText(PublicPagesRules.DEFAULT_AUDIENCE));
+            if (PublicPagesRules.SLUG.matcher(p.slug()).matches()) {
+                heads.add(p);
             }
-            JsonNode root;
-            try {
-                root = mapper.readTree(idx.get());
-            } catch (Exception e) {
-                return Mono.just(List.<Page>of());
-            }
-            List<Page> heads = new ArrayList<>();
-            for (JsonNode n : root.path("pages")) {
-                Page p = new Page(n.path("slug").asText(""), n.path("title").asText(""), "",
-                        n.path("audience").asText(PublicPagesRules.DEFAULT_AUDIENCE));
-                if (PublicPagesRules.SLUG.matcher(p.slug()).matches()) {
-                    heads.add(p);
-                }
-            }
-            return Flux.fromIterable(heads)
-                    .concatMap(h -> writer.read(at, PAGES_DIR + h.slug() + ".html")
-                            .map(body -> new Page(h.slug(), h.title(), body.orElse(""), h.audience())))
-                    .collectList();
-        });
+        }
+        return Flux.fromIterable(heads)
+                .concatMap(h -> writer.read(at, PAGES_DIR + h.slug() + ".html")
+                        .map(body -> new Page(h.slug(), h.title(), body.orElse(""), h.audience())))
+                .collectList();
     }
 
     public Mono<RepoWriter.Result> proposePages(String domain, List<Page> pages) {
@@ -110,20 +113,24 @@ public class ContentEditService {
             return Mono.error(ApiException.badRequest(problems.get(0)));
         }
         RepoWriter.Location at = pagesAt(domain);
-        return pages(domain).flatMap(current -> {
-            Map<String, String> files = new LinkedHashMap<>();
-            files.put(PAGES_DIR + "index.json", PublicPagesRules.indexJson(pages, mapper));
-            Set<String> keep = new HashSet<>();
-            for (Page p : pages) {
-                files.put(PAGES_DIR + p.slug() + ".html", p.html());
-                keep.add(p.slug());
-            }
-            List<String> deletes = current.stream().map(Page::slug).filter(s -> !keep.contains(s))
-                    .map(s -> PAGES_DIR + s + ".html").toList();
-            return writer.propose(at, files, deletes, "Update public pages for " + domain,
-                    "Edited from the admin console: " + pages.size() + " public page(s) for " + domain
-                            + ". Review the diff, then merge to publish.");
-        });
+        return pages(domain).flatMap(current -> proposePagesOver(domain, at, pages, current));
+    }
+
+    /** Propose {@code pages} as the new set: write each one and the index, delete the dropped ones. */
+    private Mono<RepoWriter.Result> proposePagesOver(String domain, RepoWriter.Location at, List<Page> pages,
+                                                     List<Page> current) {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put(PAGES_DIR + "index.json", PublicPagesRules.indexJson(pages, mapper));
+        Set<String> keep = new HashSet<>();
+        for (Page p : pages) {
+            files.put(PAGES_DIR + p.slug() + ".html", p.html());
+            keep.add(p.slug());
+        }
+        List<String> deletes = current.stream().map(Page::slug).filter(s -> !keep.contains(s))
+                .map(s -> PAGES_DIR + s + ".html").toList();
+        return writer.propose(at, files, deletes, "Update public pages for " + domain,
+                "Edited from the admin console: " + pages.size() + " public page(s) for " + domain
+                        + ". Review the diff, then merge to publish.");
     }
 
     // ---- app attributes ------------------------------------------------------------------

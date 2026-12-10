@@ -53,26 +53,31 @@ public class LocalFolderWriter implements RepoWriter {
     @Override
     public Mono<Result> propose(Location where, Map<String, String> files, Collection<String> deletes,
                                 String title, String body) {
-        return Mono.fromCallable(() -> {
-            // resolve everything first: an unsafe path writes nothing at all
-            Map<Path, String> writes = new java.util.LinkedHashMap<>();
-            files.forEach((k, v) -> writes.put(resolve(where, k), v));
-            java.util.List<Path> removes = deletes.stream().map(d -> resolve(where, d)).toList();
-            for (Map.Entry<Path, String> e : writes.entrySet()) {
-                Files.createDirectories(e.getKey().getParent());
-                Path tmp = Files.createTempFile(e.getKey().getParent(), ".edit-", ".tmp");
-                try {
-                    Files.writeString(tmp, e.getValue(), StandardCharsets.UTF_8);
-                    Files.move(tmp, e.getKey(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } finally {
-                    Files.deleteIfExists(tmp);
-                }
+        return Mono.fromCallable(() -> writeAll(where, files, deletes))
+                .subscribeOn(Schedulers.boundedElastic()).onErrorMap(IOException.class,
+                        e -> new IllegalStateException("could not write the files", e));
+    }
+
+    /** Write and delete under {@code where}, each file atomically. Every path is resolved first,
+     *  so an unsafe path writes nothing at all. */
+    private Result writeAll(Location where, Map<String, String> files, Collection<String> deletes)
+            throws IOException {
+        Map<Path, String> writes = new java.util.LinkedHashMap<>();
+        files.forEach((k, v) -> writes.put(resolve(where, k), v));
+        java.util.List<Path> removes = deletes.stream().map(d -> resolve(where, d)).toList();
+        for (Map.Entry<Path, String> e : writes.entrySet()) {
+            Files.createDirectories(e.getKey().getParent());
+            Path tmp = Files.createTempFile(e.getKey().getParent(), ".edit-", ".tmp");
+            try {
+                Files.writeString(tmp, e.getValue(), StandardCharsets.UTF_8);
+                Files.move(tmp, e.getKey(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(tmp);
             }
-            for (Path p : removes) {
-                Files.deleteIfExists(p);
-            }
-            return new Result("local-folder", root.resolve(where.localSubdir()).toString());
-        }).subscribeOn(Schedulers.boundedElastic()).onErrorMap(IOException.class,
-                e -> new IllegalStateException("could not write the files", e));
+        }
+        for (Path p : removes) {
+            Files.deleteIfExists(p);
+        }
+        return new Result("local-folder", root.resolve(where.localSubdir()).toString());
     }
 }

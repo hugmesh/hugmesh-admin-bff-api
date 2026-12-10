@@ -32,9 +32,19 @@ public class ContentEditController {
 
     public record PageBody(@NotNull String slug, @NotNull String title, @NotNull String html, String audience) {}
 
-    public record PagesRequest(@NotNull @Size(max = 12) List<@Valid PageBody> pages) {}
+    public record PagesRequest(@NotNull @Size(max = 12) List<@Valid PageBody> pages) {
 
-    public record AttributesRequest(@NotNull Map<String, Object> values) {}
+        public PagesRequest {
+            pages = pages == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(pages));
+        }
+    }
+
+    public record AttributesRequest(@NotNull Map<String, Object> values) {
+
+        public AttributesRequest {
+            values = values == null ? null : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(values));
+        }
+    }
 
     private static Map<String, Object> change(RepoWriter.Result r) {
         Map<String, Object> out = new LinkedHashMap<>();

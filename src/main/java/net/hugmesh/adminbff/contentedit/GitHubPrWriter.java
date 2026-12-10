@@ -1,6 +1,7 @@
 package net.hugmesh.adminbff.contentedit;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -23,6 +24,8 @@ import java.util.Optional;
  * the deployment from a Kubernetes secret; it is sent only as the Authorization header and
  * never logged. Nothing is ever committed to the default branch.
  */
+@SuppressFBWarnings(value = "EI_EXPOSE_REP2",
+        justification = "Constructor injection: the WebClient and ObjectMapper are shared, thread-safe collaborators this class never mutates; a defensive copy of either is meaningless (not caller-owned mutable data).")
 public class GitHubPrWriter implements RepoWriter {
 
     private final WebClient http;
@@ -75,25 +78,29 @@ public class GitHubPrWriter implements RepoWriter {
             files.forEach((k, v) -> writes.put(path(where, k), v));
             java.util.List<String> removes = deletes.stream().map(d -> path(where, d)).toList();
             String repo = where.repo();
-            return get("/repos/" + repo).flatMap(r -> {
-                String base = r.path("default_branch").asText("main");
-                String branch = "hugmesh-edit-" + Instant.now().toEpochMilli();
-                return get("/repos/" + repo + "/git/ref/heads/" + base)
-                        .flatMap(ref -> json(http.post().uri("/repos/" + repo + "/git/refs")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .bodyValue(Map.of("ref", "refs/heads/" + branch,
-                                        "sha", ref.path("object").path("sha").asText()))
-                                .retrieve().bodyToMono(String.class)))
-                        .thenMany(Flux.fromIterable(writes.entrySet()).concatMap(
-                                e -> putFile(repo, branch, e.getKey(), e.getValue(), title)))
-                        .thenMany(Flux.fromIterable(removes).concatMap(p -> deleteFile(repo, branch, p, title)))
-                        .then(json(http.post().uri("/repos/" + repo + "/pulls")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .bodyValue(Map.of("title", title, "head", branch, "base", base, "body", body))
-                                .retrieve().bodyToMono(String.class)))
-                        .map(pr -> new Result("pull-request", pr.path("html_url").asText()));
-            });
+            return get("/repos/" + repo).flatMap(r -> openPullRequest(repo,
+                    r.path("default_branch").asText("main"), writes, removes, title, body));
         });
+    }
+
+    /** Branch off {@code base}, commit the writes and deletes there, and open the pull request. */
+    private Mono<Result> openPullRequest(String repo, String base, Map<String, String> writes,
+                                         java.util.List<String> removes, String title, String body) {
+        String branch = "hugmesh-edit-" + Instant.now().toEpochMilli();
+        return get("/repos/" + repo + "/git/ref/heads/" + base)
+                .flatMap(ref -> json(http.post().uri("/repos/" + repo + "/git/refs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .bodyValue(Map.of("ref", "refs/heads/" + branch,
+                                "sha", ref.path("object").path("sha").asText()))
+                        .retrieve().bodyToMono(String.class)))
+                .thenMany(Flux.fromIterable(writes.entrySet()).concatMap(
+                        e -> putFile(repo, branch, e.getKey(), e.getValue(), title)))
+                .thenMany(Flux.fromIterable(removes).concatMap(p -> deleteFile(repo, branch, p, title)))
+                .then(json(http.post().uri("/repos/" + repo + "/pulls")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .bodyValue(Map.of("title", title, "head", branch, "base", base, "body", body))
+                        .retrieve().bodyToMono(String.class)))
+                .map(pr -> new Result("pull-request", pr.path("html_url").asText()));
     }
 
     private Mono<String> existingSha(String repo, String branch, String path) {
@@ -103,17 +110,21 @@ public class GitHubPrWriter implements RepoWriter {
     }
 
     private Mono<Void> putFile(String repo, String branch, String path, String text, String title) {
-        return existingSha(repo, branch, path).flatMap(sha -> {
-            Map<String, Object> req = new LinkedHashMap<>();
-            req.put("message", title);
-            req.put("content", Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8)));
-            req.put("branch", branch);
-            if (!sha.isEmpty()) {
-                req.put("sha", sha);
-            }
-            return http.put().uri("/repos/" + repo + "/contents/" + path)
-                    .contentType(MediaType.APPLICATION_JSON).bodyValue(req).retrieve().bodyToMono(String.class);
-        }).then();
+        return existingSha(repo, branch, path).flatMap(sha -> putContents(repo, branch, path, text, title, sha))
+                .then();
+    }
+
+    /** PUT one file's contents on {@code branch}; {@code sha} names the blob it replaces ("" for a new file). */
+    private Mono<String> putContents(String repo, String branch, String path, String text, String title, String sha) {
+        Map<String, Object> req = new LinkedHashMap<>();
+        req.put("message", title);
+        req.put("content", Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8)));
+        req.put("branch", branch);
+        if (!sha.isEmpty()) {
+            req.put("sha", sha);
+        }
+        return http.put().uri("/repos/" + repo + "/contents/" + path)
+                .contentType(MediaType.APPLICATION_JSON).bodyValue(req).retrieve().bodyToMono(String.class);
     }
 
     private Mono<Void> deleteFile(String repo, String branch, String path, String title) {
