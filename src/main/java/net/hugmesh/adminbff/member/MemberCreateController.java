@@ -120,6 +120,32 @@ public class MemberCreateController {
         return stepped(auth, token, authHeader, cookie, "role change", () -> service.revoke(roles(auth), user, role));
     }
 
+    public record ResetRequest(@Size(max = 128) String password) {}
+
+    @PreAuthorize("hasAnyRole('MOD','ADMIN','SUPERADMIN')")
+    @Operation(summary = "Give an existing member a new first password (must be changed at the next sign-in)",
+            operationId = "memberResetPassword")
+    @PostMapping("/{user}/password")
+    public Mono<MemberCreateService.Reset> resetPassword(
+            Authentication auth, @PathVariable("user") String user,
+            @RequestHeader(value = MemberCreateStepUpGate.STEP_UP_HEADER, required = false) String token,
+            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
+            @CookieValue(name = SessionCookieWebFilter.SESSION_COOKIE, required = false) String cookie,
+            @Valid @RequestBody(required = false) ResetRequest body) {
+        String password = body == null ? null : body.password();
+        return stepped(auth, token, authHeader, cookie, "password reset",
+                () -> service.resetPassword(roles(auth), username(auth), user, password));
+    }
+
+    /** The caller's Casdoor login name (the JWT subject is a UUID). */
+    private static String username(Authentication auth) {
+        if (auth != null && auth.getPrincipal() instanceof Jwt jwt) {
+            String n = jwt.getClaimAsString("preferred_username");
+            return n == null || n.isBlank() ? jwt.getClaimAsString("name") : n;
+        }
+        return auth == null ? null : auth.getName();
+    }
+
     private <T> Mono<T> stepped(Authentication auth, String token, String authHeader, String cookie, String what,
                                 java.util.function.Supplier<Mono<T>> run) {
         String actor = subject(auth);
