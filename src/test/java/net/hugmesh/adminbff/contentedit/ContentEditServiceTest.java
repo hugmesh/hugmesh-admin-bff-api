@@ -54,9 +54,9 @@ class ContentEditServiceTest {
     @Test
     void readingReturnsPagesWithTheirBodiesAndAnEmptyRepoIsNoPages() {
         assertThat(svc.pages("blog.example").block()).isEmpty();
-        mem.files.put("assets/pages/index.json", "{\"pages\":[{\"slug\":\"a\",\"title\":\"A\"},{\"slug\":\"../bad\",\"title\":\"X\"}]}");
+        mem.files.put("assets/pages/index.json", "{\"pages\":[{\"slug\":\"a\",\"title\":\"A\",\"audience\":\"members\"},{\"slug\":\"../bad\",\"title\":\"X\"}]}");
         mem.files.put("assets/pages/a.html", "<p>a</p>");
-        assertThat(svc.pages("blog.example").block()).containsExactly(new Page("a", "A", "<p>a</p>"));
+        assertThat(svc.pages("blog.example").block()).containsExactly(new Page("a", "A", "<p>a</p>", "members"));
         mem.files.put("assets/pages/index.json", "not json");
         assertThat(svc.pages("blog.example").block()).isEmpty();
     }

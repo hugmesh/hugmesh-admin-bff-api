@@ -11202,6 +11202,9 @@
           },
           "html" : {
             "type" : "string"
+          },
+          "audience" : {
+            "type" : "string"
           }
         }
       },

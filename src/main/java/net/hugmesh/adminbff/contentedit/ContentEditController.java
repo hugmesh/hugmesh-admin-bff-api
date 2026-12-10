@@ -30,7 +30,7 @@ public class ContentEditController {
         this.service = service;
     }
 
-    public record PageBody(@NotNull String slug, @NotNull String title, @NotNull String html) {}
+    public record PageBody(@NotNull String slug, @NotNull String title, @NotNull String html, String audience) {}
 
     public record PagesRequest(@NotNull @Size(max = 12) List<@Valid PageBody> pages) {}
 
@@ -54,7 +54,8 @@ public class ContentEditController {
             out.put("pages", p);
             out.put("mode", service.mode());
             out.put("limits", Map.of("maxPages", PublicPagesRules.MAX_PAGES,
-                    "titleMax", PublicPagesRules.TITLE_MAX, "htmlMax", PublicPagesRules.HTML_MAX));
+                    "titleMax", PublicPagesRules.TITLE_MAX, "htmlMax", PublicPagesRules.HTML_MAX,
+                    "audiences", PublicPagesRules.AUDIENCES));
             return out;
         });
     }
@@ -63,7 +64,7 @@ public class ContentEditController {
     @Operation(summary = "Propose a domain's public pages", operationId = "domainPagesPut")
     @PutMapping("/domains/{domain}/pages")
     public Mono<Map<String, Object>> putPages(@PathVariable String domain, @Valid @RequestBody PagesRequest body) {
-        List<Page> pages = body.pages().stream().map(p -> new Page(p.slug(), p.title(), p.html())).toList();
+        List<Page> pages = body.pages().stream().map(p -> new Page(p.slug(), p.title(), p.html(), p.audience())).toList();
         return service.proposePages(domain, pages).map(ContentEditController::change);
     }
 

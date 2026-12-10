@@ -63,4 +63,19 @@ class PublicPagesRulesTest {
         assertThat(text).doesNotContain("html").endsWith("\n");
         assertThat(m.readTree(PublicPagesRules.indexJson(List.of(), m)).toString()).isEqualTo("{\"pages\":[]}");
     }
+
+    @Test
+    void audienceIsValidatedOmittedWhenPublicAndWrittenToTheIndex() {
+        for (String who : PublicPagesRules.AUDIENCES) {
+            assertThat(PublicPagesRules.problems(List.of(new Page("a", "A", "x", who)))).as(who).isEmpty();
+        }
+        assertThat(PublicPagesRules.problems(List.of(new Page("a", "A", "x", "root"))).get(0))
+                .contains("audience must be one of");
+        assertThat(PublicPagesRules.problems(List.of(new Page("a", "A", "x")))).isEmpty();      // null = public
+        com.fasterxml.jackson.databind.ObjectMapper m = new com.fasterxml.jackson.databind.ObjectMapper();
+        String idx = PublicPagesRules.indexJson(List.of(new Page("a", "A", "x", "admin"), new Page("b", "B", "y", "public"),
+                new Page("c", "C", "z")), m);
+        assertThat(idx).contains("\"audience\" : \"admin\"");
+        assertThat(idx.split("audience", -1).length - 1).isEqualTo(1);                       // only the admin one
+    }
 }

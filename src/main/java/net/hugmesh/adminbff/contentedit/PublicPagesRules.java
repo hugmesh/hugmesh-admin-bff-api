@@ -28,7 +28,22 @@ public final class PublicPagesRules {
     public static final int TITLE_MAX = 60;
     public static final int HTML_MAX = 64 * 1024;
 
-    public record Page(String slug, String title, String html) {}
+    /** Who may open a page; the shell's own rule (pages.service.ts) and the Studio's. Navigation
+     *  only: the page file is a static asset, so a page must hold nothing secret. */
+    public static final List<String> AUDIENCES =
+            List.of("public", "guests", "members", "mod", "admin", "superadmin");
+    public static final String DEFAULT_AUDIENCE = "public";
+
+    /** {@code audience} may be null (read as public) so older callers and index files still work. */
+    public record Page(String slug, String title, String html, String audience) {
+        public Page(String slug, String title, String html) {
+            this(slug, title, html, null);
+        }
+
+        public String audienceOrDefault() {
+            return audience == null || audience.isBlank() ? DEFAULT_AUDIENCE : audience;
+        }
+    }
 
     private PublicPagesRules() {}
 
@@ -72,15 +87,21 @@ public final class PublicPagesRules {
         if (p.html().indexOf('\0') >= 0) {
             return "page '" + p.slug() + "': the body has a NUL byte";
         }
+        if (!AUDIENCES.contains(p.audienceOrDefault())) {
+            return "page '" + p.slug() + "': the audience must be one of " + String.join(", ", AUDIENCES);
+        }
         return "";
     }
 
-    /** {@code assets/pages/index.json} as the shell reads it: slug and title only, in order. */
+    /** {@code assets/pages/index.json} as the shell reads it: slug, title and (when not public) audience, in order. */
     public static String indexJson(List<Page> pages, ObjectMapper mapper) {
         ObjectNode root = mapper.createObjectNode();
         ArrayNode arr = root.putArray("pages");
         for (Page p : pages) {
-            arr.addObject().put("slug", p.slug()).put("title", p.title().strip());
+            ObjectNode row = arr.addObject().put("slug", p.slug()).put("title", p.title().strip());
+            if (!DEFAULT_AUDIENCE.equals(p.audienceOrDefault())) {
+                row.put("audience", p.audienceOrDefault());           // omit when default
+            }
         }
         try {
             return mapper.writerWithDefaultPrettyPrinter().writeValueAsString(root) + "\n";

@@ -90,14 +90,15 @@ public class ContentEditService {
             }
             List<Page> heads = new ArrayList<>();
             for (JsonNode n : root.path("pages")) {
-                Page p = new Page(n.path("slug").asText(""), n.path("title").asText(""), "");
+                Page p = new Page(n.path("slug").asText(""), n.path("title").asText(""), "",
+                        n.path("audience").asText(PublicPagesRules.DEFAULT_AUDIENCE));
                 if (PublicPagesRules.SLUG.matcher(p.slug()).matches()) {
                     heads.add(p);
                 }
             }
             return Flux.fromIterable(heads)
                     .concatMap(h -> writer.read(at, PAGES_DIR + h.slug() + ".html")
-                            .map(body -> new Page(h.slug(), h.title(), body.orElse(""))))
+                            .map(body -> new Page(h.slug(), h.title(), body.orElse(""), h.audience())))
                     .collectList();
         });
     }
