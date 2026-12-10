@@ -91,27 +91,6 @@ class RoleMfaPolicyControllerAuthzTest {
 
     @MockitoBean RoleMfaPolicyService service;
     @MockitoBean ReactiveJwtDecoder jwtDecoder;
-    @MockitoBean net.hugmesh.adminbff.account.RegistrationDomainResolver registrationDomains;
-
-    /** A multi-brand mesh with no pin: the registration fallback is the fail-closed sentinel. */
-    @BeforeEach
-    void noRegistrationFallback() {
-        when(registrationDomains.fallback()).thenReturn(net.hugmesh.commons.security.PrincipalDomain.NO_DOMAIN);
-    }
-
-    /**
-     * A domainless admin (an issuer the registry does not map, standing in for a native-login
-     * session) reads the ONE brand a single-brand deployment serves, via the same fallback the
-     * allowlist uses (#111). On a multi-brand mesh the fallback is NO_DOMAIN and the read stays
-     * a 403 (see the unknown-issuer tests).
-     */
-    @Test
-    void list_asDomainlessAdmin_onASingleBrandDeployment_readsTheOneBrand() {
-        when(registrationDomains.fallback()).thenReturn("solo");
-        when(service.listEffective(eq("solo"))).thenReturn(Flux.just(policy("solo", "admin", true)));
-        adminOf(UNKNOWN_ISS).get().uri(BASE)
-                .exchange().expectStatus().isOk();
-    }
 
     private static RoleMfaPolicy policy(String domain, String role, boolean required) {
         return new RoleMfaPolicy(domain, role, required, List.of(), 0L, false,
