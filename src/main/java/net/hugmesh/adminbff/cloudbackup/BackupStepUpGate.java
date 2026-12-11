@@ -35,13 +35,4 @@ public class BackupStepUpGate extends AbstractStepUpGate {
     public BackupStepUpGate(WorkloadStepUpService stepUp) {
         super(stepUp);
     }
-
-    /**
-     * Consume the workload step-up token for {@code subject} (single use). The USB restore
-     * ({@code POST /bff/admin/restores}) spends it once its step-up is accepted, so one token
-     * starts one restore.
-     */
-    public void consume(String subject) {
-        consumeToken(subject);
-    }
 }
