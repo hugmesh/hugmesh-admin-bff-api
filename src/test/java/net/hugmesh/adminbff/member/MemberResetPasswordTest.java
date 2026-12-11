@@ -67,8 +67,9 @@ class MemberResetPasswordTest {
         assertThat(set.body()).contains("userOwner=hugmesh", "userName=lavender", "oldPassword=&",
                 "newPassword=" + r.password());
         Call flag = calls.stream().filter(c -> c.path().startsWith("/api/update-user")).findFirst().orElseThrow();
-        assertThat(flag.path()).contains("columns=properties");
-        assertThat(flag.body()).contains("\"must_change_password\":\"1\"", "\"theme\":\"dusk\"");
+        assertThat(flag.path()).contains("columns=properties,need_update_password");
+        assertThat(flag.body()).contains("\"must_change_password\":\"1\"", "\"theme\":\"dusk\"",
+                "\"needUpdatePassword\":true");
     }
 
     @Test
