@@ -402,7 +402,8 @@
               "sys-apps/usbutils",
               "sys-apps/util-linux",
               "sys-fs/e2fsprogs",
-              "sys-fs/dosfstools"
+              "sys-fs/dosfstools",
+              "sys-fs/mtd-utils"
             ],
             "title": "Board hardware / storage"
           },
@@ -490,7 +491,8 @@
               "sys-apps/util-linux",
               "sys-fs/e2fsprogs",
               "sys-fs/dosfstools",
-              "sys-apps/pciutils"
+              "sys-apps/pciutils",
+              "sys-fs/mtd-utils"
             ],
             "title": "Board hardware / storage"
           },
@@ -688,7 +690,8 @@
               "sys-apps/util-linux",
               "sys-fs/e2fsprogs",
               "sys-fs/dosfstools",
-              "sys-apps/pciutils"
+              "sys-apps/pciutils",
+              "sys-fs/mtd-utils"
             ],
             "title": "Board hardware / storage"
           },
@@ -884,7 +887,8 @@
               "sys-apps/usbutils",
               "sys-apps/util-linux",
               "sys-fs/e2fsprogs",
-              "sys-fs/dosfstools"
+              "sys-fs/dosfstools",
+              "sys-fs/mtd-utils"
             ],
             "title": "Board hardware / storage"
           },
@@ -970,7 +974,8 @@
               "sys-apps/usbutils",
               "sys-apps/util-linux",
               "sys-fs/e2fsprogs",
-              "sys-fs/dosfstools"
+              "sys-fs/dosfstools",
+              "sys-fs/mtd-utils"
             ],
             "title": "Board hardware / storage"
           },
@@ -1056,7 +1061,8 @@
               "sys-apps/usbutils",
               "sys-apps/util-linux",
               "sys-fs/e2fsprogs",
-              "sys-fs/dosfstools"
+              "sys-fs/dosfstools",
+              "sys-fs/mtd-utils"
             ],
             "title": "Board hardware / storage"
           },
@@ -2025,6 +2031,7 @@
           "sys-block/parted",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
           "sys-libs/libseccomp",
@@ -2098,6 +2105,7 @@
           "sys-cluster/kubelet",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-fs/xfsprogs",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
@@ -2171,6 +2179,7 @@
           "sys-block/parted",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
           "sys-libs/libseccomp",
@@ -2266,6 +2275,7 @@
           "sys-cluster/kubelet",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-fs/xfsprogs",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
@@ -2349,6 +2359,7 @@
           "sys-cluster/kubelet",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-fs/xfsprogs",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
@@ -2432,6 +2443,7 @@
           "sys-cluster/kubelet",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-fs/xfsprogs",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
@@ -2505,6 +2517,7 @@
           "sys-block/parted",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
           "sys-libs/libseccomp",
@@ -2598,6 +2611,7 @@
           "sys-cluster/kubelet",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-fs/xfsprogs",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
@@ -2653,6 +2667,7 @@
           "sys-block/parted",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
           "sys-libs/libseccomp",
@@ -2696,6 +2711,7 @@
           "sys-block/parted",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
           "sys-libs/libseccomp",
@@ -2739,6 +2755,7 @@
           "sys-block/parted",
           "sys-fs/dosfstools",
           "sys-fs/e2fsprogs",
+          "sys-fs/mtd-utils",
           "sys-kernel/gentoo-sources",
           "sys-kernel/linux-firmware",
           "sys-libs/libseccomp",
