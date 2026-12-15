@@ -759,4 +759,10 @@
       federation console). Additive; appended LAST.
     -->
     <include file="db/changelog/430-federation-policy.xml"/>
+
+    <!--
+      440 — node_report_binding (hugmesh-generator#748): a per-device report client is bound to
+      the machine key of its first report. Additive; appended LAST.
+    -->
+    <include file="db/changelog/440-node-report-binding.xml"/>
 </databaseChangeLog>
