@@ -129,16 +129,78 @@ public class NodeReportClientProvisioner {
                     buildId);
             return Mono.empty();
         }
-        return readSecret(client)
-                .flatMap(secret -> ensureApplication(client, secret))
-                .then(Mono.defer(() -> ensureAccount(ACCOUNT_PREFIX + client)))
-                .then(Mono.defer(() -> ensureRoleMember(ACCOUNT_PREFIX + client)))
+        return ensureClient(client)
                 .doOnSuccess(v -> log.info("[node-report] report client {} ready for build {}", client, buildId))
                 .onErrorResume(e -> {
                     log.warn("[node-report] client {} for build {} not created: {}", client, buildId,
                             e.getMessage());
                     return Mono.empty();
                 });
+    }
+
+    /** Why an admin's request to create a device's report client did not happen. */
+    public enum Refusal {
+        /** {@code node-report.provision.enabled} or {@code casdoor.admin.enabled} is off. */
+        OFF,
+        /** The device id is not the shape the generator mints. */
+        BAD_DEVICE_ID,
+        /** No synced secret for the device: its key stick never minted one, or Vault has not synced. */
+        NO_SECRET,
+        /** Casdoor refused or could not be reached. */
+        CASDOOR
+    }
+
+    /** An admin's request failed; {@link #getMessage()} names why, never the secret. */
+    public static final class ProvisionRefused extends RuntimeException {
+        private final Refusal reason;
+
+        ProvisionRefused(Refusal reason, String message) {
+            super(message);
+            this.reason = reason;
+        }
+
+        public Refusal reason() {
+            return reason;
+        }
+    }
+
+    /**
+     * The admin action for a device set up from a key stick (hugmesh-generator#748): such a device
+     * never reports a cluster build, so {@link #provision} never runs for it. Creates the same
+     * client, account and role membership from the device's escrowed secret, and is safe to repeat.
+     * Unlike {@link #provision}, a failure is an error ({@link ProvisionRefused}) the admin sees.
+     *
+     * @return the client id, once Casdoor has the client, its account and the role membership
+     */
+    public Mono<String> provisionDevice(String deviceId) {
+        if (http == null) {
+            return Mono.error(new ProvisionRefused(Refusal.OFF,
+                    "creating node report clients is switched off on this mesh"));
+        }
+        String client = deviceId == null ? "" : clientIdFor(deviceId);
+        if (!CLIENT_ID.matcher(client).matches()) {
+            return Mono.error(new ProvisionRefused(Refusal.BAD_DEVICE_ID,
+                    "not a device id the key stick mints"));
+        }
+        return readSecret(client)
+                .onErrorMap(e -> !(e instanceof ProvisionRefused),
+                        e -> new ProvisionRefused(Refusal.NO_SECRET, e.getMessage()))
+                .flatMap(secret -> ensureClient(client, secret)
+                        .onErrorMap(e -> new ProvisionRefused(Refusal.CASDOOR,
+                                "Casdoor did not take the client: " + e.getMessage())))
+                .thenReturn(client)
+                .doOnSuccess(c -> log.info("[node-report] report client {} ready (admin action)", c));
+    }
+
+    /** Create the client, its machine account and the role membership; each step only if missing. */
+    private Mono<Void> ensureClient(String client) {
+        return readSecret(client).flatMap(secret -> ensureClient(client, secret));
+    }
+
+    private Mono<Void> ensureClient(String client, String secret) {
+        return ensureApplication(client, secret)
+                .then(Mono.defer(() -> ensureAccount(ACCOUNT_PREFIX + client)))
+                .then(Mono.defer(() -> ensureRoleMember(ACCOUNT_PREFIX + client)));
     }
 
     /** The mounted secret, or an error naming what is missing (never the value). */
