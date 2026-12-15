@@ -144,19 +144,21 @@ public class NodeReportClientProvisioner {
     /** The mounted secret, or an error naming what is missing (never the value). */
     Mono<String> readSecret(String client) {
         Path file = secretDir.resolve(client).resolve(SECRET_FILE);
-        return Mono.fromCallable(() -> {
-                    if (!Files.isRegularFile(file)) {
-                        throw new IllegalStateException("no synced secret at " + file
-                                + " (the device's node-report ExternalSecret has not synced)");
-                    }
-                    String secret = Files.readString(file, StandardCharsets.UTF_8).strip();
-                    if (secret.length() < 32) {
-                        throw new IllegalStateException("the synced secret at " + file + " is too short");
-                    }
-                    return secret;
-                })
+        return Mono.fromCallable(() -> loadSecret(file))
                 .onErrorMap(IOException.class, e -> new IllegalStateException("cannot read " + file))
                 .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private static String loadSecret(Path file) throws IOException {
+        if (!Files.isRegularFile(file)) {
+            throw new IllegalStateException("no synced secret at " + file
+                    + " (the device's node-report ExternalSecret has not synced)");
+        }
+        String secret = Files.readString(file, StandardCharsets.UTF_8).strip();
+        if (secret.length() < 32) {
+            throw new IllegalStateException("the synced secret at " + file + " is too short");
+        }
+        return secret;
     }
 
     @SuppressWarnings("unchecked")
@@ -209,25 +211,26 @@ public class NodeReportClientProvisioner {
         String member = organization + "/" + account;
         return http.get().uri(u -> u.path("/api/get-role").queryParam("id", organization + "/" + ROLE).build())
                 .retrieve().bodyToMono(Map.class)
-                .flatMap(r -> {
-                    Map<String, Object> role = (Map<String, Object>) r.get("data");
-                    if (role == null) {
-                        return Mono.error(new IllegalStateException(ROLE + " does not exist in Casdoor"));
-                    }
-                    List<String> users = new ArrayList<>();
-                    if (role.get("users") instanceof List<?> l) {
-                        l.forEach(u -> users.add(String.valueOf(u)));
-                    }
-                    if (users.contains(member)) {
-                        return Mono.empty();
-                    }
-                    users.add(member);
-                    Map<String, Object> body = new LinkedHashMap<>(role);
-                    body.put("users", users);
-                    return http.post().uri(u -> u.path("/api/update-role").queryParam("id", organization + "/" + ROLE).build())
-                            .bodyValue(body).retrieve().bodyToMono(Map.class)
-                            .flatMap(res -> requireOk("update-role " + ROLE, res));
-                });
+                .flatMap(r -> addRoleMember((Map<String, Object>) r.get("data"), member));
+    }
+
+    private Mono<Void> addRoleMember(Map<String, Object> role, String member) {
+        if (role == null) {
+            return Mono.error(new IllegalStateException(ROLE + " does not exist in Casdoor"));
+        }
+        List<String> users = new ArrayList<>();
+        if (role.get("users") instanceof List<?> l) {
+            l.forEach(u -> users.add(String.valueOf(u)));
+        }
+        if (users.contains(member)) {
+            return Mono.empty();
+        }
+        users.add(member);
+        Map<String, Object> body = new LinkedHashMap<>(role);
+        body.put("users", users);
+        return http.post().uri(u -> u.path("/api/update-role").queryParam("id", organization + "/" + ROLE).build())
+                .bodyValue(body).retrieve().bodyToMono(Map.class)
+                .flatMap(res -> requireOk("update-role " + ROLE, res));
     }
 
     private static Mono<Void> requireOk(String what, Map<?, ?> r) {
