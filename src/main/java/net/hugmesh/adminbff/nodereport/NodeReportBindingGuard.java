@@ -88,15 +88,18 @@ public class NodeReportBindingGuard {
                 .defaultIfEmpty(Optional.empty())
                 .flatMap(other -> other.isPresent()
                         ? refuse(client, "reports for a node another report client holds")
-                        : bindings.bind(client, machineKeyFp)
-                        .doOnSuccess(v -> log.info("[node-report] bound {} to its node on its first report",
-                                client))
-                        // Two first reports racing: the loser re-reads what won.
-                        .onErrorResume(e -> bindings.machineKeyOf(client)
-                                .filter(machineKeyFp::equals)
-                                .switchIfEmpty(Mono.error(ApiException.forbidden(
-                                        "this report client could not be bound to this node")))
-                                .then()));
+                        : bind(client, machineKeyFp));
+    }
+
+    private Mono<Void> bind(String client, String machineKeyFp) {
+        return bindings.bind(client, machineKeyFp)
+                .doOnSuccess(v -> log.info("[node-report] bound {} to its node on its first report", client))
+                // Two first reports racing: the loser re-reads what won.
+                .onErrorResume(e -> bindings.machineKeyOf(client)
+                        .filter(machineKeyFp::equals)
+                        .switchIfEmpty(Mono.error(ApiException.forbidden(
+                                "this report client could not be bound to this node")))
+                        .then());
     }
 
     private static Mono<Void> refuse(String client, String why) {
