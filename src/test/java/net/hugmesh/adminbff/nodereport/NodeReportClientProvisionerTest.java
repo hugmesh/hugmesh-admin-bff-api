@@ -1,0 +1,228 @@
+package net.hugmesh.adminbff.nodereport;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import net.hugmesh.adminbff.imagegen.DeviceDialIdentity;
+import net.hugmesh.adminbff.web.dto.ImageBuildIngestRequest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.mock.http.client.reactive.MockClientHttpRequest;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Creating a device's own node report client in Casdoor on its build's COMPLETED ingest
+ * (hugmesh-generator#748).
+ */
+class NodeReportClientProvisionerTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String BUILD = "B0a1b2c3-d4e5-f6a7";
+    private static final String DEVICE = DeviceDialIdentity.mintDeviceId(BUILD);
+    private static final String CLIENT = "node-report-" + DEVICE;
+    private static final String SECRET = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    @TempDir Path secrets;
+
+    /** One recorded Casdoor call: method, path+query, and the JSON body (null for a GET). */
+    record Call(String method, String target, Map<String, Object> body) {}
+
+    private final List<Call> calls = new ArrayList<>();
+
+    /** A stub Casdoor: answers each call with what {@code answer} returns for it. */
+    private WebClient casdoor(Function<Call, Map<String, Object>> answer) {
+        ExchangeFunction stub = req -> body(req).map(b -> {
+            Call c = new Call(req.method().name(),
+                    req.url().getRawPath() + (req.url().getRawQuery() == null ? "" : "?" + req.url().getRawQuery()), b);
+            calls.add(c);
+            try {
+                return ClientResponse.create(HttpStatus.OK)
+                        .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                        .body(JSON.writeValueAsString(answer.apply(c))).build();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        return WebClient.builder().exchangeFunction(stub).build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Mono<Map<String, Object>> body(ClientRequest req) {
+        MockClientHttpRequest out = new MockClientHttpRequest(req.method(), req.url());
+        return req.body().insert(out, new org.springframework.web.reactive.function.BodyInserter.Context() {
+                    @Override public List<org.springframework.http.codec.HttpMessageWriter<?>> messageWriters() {
+                        return org.springframework.web.reactive.function.client.ExchangeStrategies.withDefaults().messageWriters();
+                    }
+                    @Override public java.util.Optional<org.springframework.http.server.reactive.ServerHttpRequest> serverRequest() {
+                        return java.util.Optional.empty();
+                    }
+                    @Override public Map<String, Object> hints() {
+                        return Map.of();
+                    }
+                })
+                .then(Mono.defer(() -> out.getBodyAsString()))
+                .map(s -> {
+                    try {
+                        return s.isEmpty() ? Map.<String, Object>of() : (Map<String, Object>) JSON.readValue(s, Map.class);
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                })
+                .defaultIfEmpty(Map.of());
+    }
+
+    /** A fresh Casdoor: no app, no account, an empty ROLE_NODE_REPORT. */
+    private static Map<String, Object> fresh(Call c) {
+        if (c.method().equals("GET") && c.target().startsWith("/api/get-role")) {
+            return Map.of("status", "ok", "data", Map.of("owner", "hugmesh", "name", "ROLE_NODE_REPORT",
+                    "users", List.of(), "isEnabled", true));
+        }
+        if (c.method().equals("GET")) {
+            return Map.of("status", "ok");   // data absent = not found
+        }
+        return Map.of("status", "ok");
+    }
+
+    private void syncedSecret(String value) throws Exception {
+        Path dir = Files.createDirectories(secrets.resolve(CLIENT));
+        Files.writeString(dir.resolve("client_secret"), value + "\n");
+    }
+
+    private static ImageBuildIngestRequest completed(String deviceId, String clientId) {
+        return new ImageBuildIngestRequest("COMPLETED", "img", "keys", deviceId, null, null, null,
+                null, null, null, null, null, null, clientId);
+    }
+
+    @Test
+    void completedBuild_createsTheClient_itsAccount_andAddsItToTheRole() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+
+        StepVerifier.create(p.provision(BUILD, completed(DEVICE, CLIENT))).verifyComplete();
+
+        assertThat(calls).extracting(c -> c.method() + " " + c.target().replaceAll("\\?.*", ""))
+                .containsExactly("GET /api/get-application", "POST /api/add-application",
+                        "GET /api/get-user", "POST /api/add-user",
+                        "GET /api/get-role", "POST /api/update-role");
+        Map<String, Object> app = calls.get(1).body();
+        assertThat(app).containsEntry("owner", "admin").containsEntry("name", CLIENT)
+                .containsEntry("organization", "hugmesh").containsEntry("clientId", CLIENT)
+                .containsEntry("clientSecret", SECRET)
+                .containsEntry("grantTypes", List.of("client_credentials"))
+                .containsEntry("enablePassword", false).containsEntry("enableSignUp", false);
+        assertThat(calls.get(0).target()).contains("id=admin/" + CLIENT);
+        assertThat(calls.get(3).body()).containsEntry("owner", "hugmesh")
+                .containsEntry("name", "svc-" + CLIENT).containsEntry("type", "normal-user")
+                .containsEntry("isAdmin", false);
+        assertThat(calls.get(5).target()).contains("id=hugmesh/ROLE_NODE_REPORT");
+        assertThat(calls.get(5).body()).containsEntry("users", List.of("hugmesh/svc-" + CLIENT));
+    }
+
+    @Test
+    void secondRun_changesNothing_whenAllThreeAlreadyExist() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(c -> c.target().startsWith("/api/get-role")
+                ? Map.of("status", "ok", "data", Map.of("name", "ROLE_NODE_REPORT",
+                        "users", List.of("hugmesh/other", "hugmesh/svc-" + CLIENT)))
+                : Map.of("status", "ok", "data", Map.of("name", "x"))), "hugmesh", secrets);
+
+        StepVerifier.create(p.provision(BUILD, completed(DEVICE, CLIENT))).verifyComplete();
+
+        assertThat(calls).extracting(Call::method).containsOnly("GET");
+    }
+
+    @Test
+    void roleUpdate_keepsTheRolesOtherMembers() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(c -> c.target().startsWith("/api/get-role")
+                ? Map.of("status", "ok", "data", Map.of("name", "ROLE_NODE_REPORT", "users", List.of("hugmesh/svc-node-report-dev-old")))
+                : fresh(c)), "hugmesh", secrets);
+
+        StepVerifier.create(p.provision(BUILD, completed(DEVICE, CLIENT))).verifyComplete();
+
+        assertThat(calls.get(calls.size() - 1).body()).containsEntry("users",
+                List.of("hugmesh/svc-node-report-dev-old", "hugmesh/svc-" + CLIENT));
+    }
+
+    @Test
+    void noSyncedSecret_createsNothing_andDoesNotFail() {
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+        StepVerifier.create(p.provision(BUILD, completed(DEVICE, CLIENT))).verifyComplete();
+        assertThat(calls).isEmpty();
+    }
+
+    @Test
+    void aShortSecret_isRefused() throws Exception {
+        syncedSecret("short");
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+        StepVerifier.create(p.provision(BUILD, completed(DEVICE, CLIENT))).verifyComplete();
+        assertThat(calls).isEmpty();
+    }
+
+    @Test
+    void theClientIdIsDerived_aReportNamingAnotherClientOrDevice_createsNothing() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+        StepVerifier.create(p.provision(BUILD, completed(DEVICE, "node-report-dev-victim"))).verifyComplete();
+        StepVerifier.create(p.provision(BUILD, completed("dev-victim", CLIENT))).verifyComplete();
+        assertThat(calls).isEmpty();
+    }
+
+    @Test
+    void aBuildWithoutAClient_aFailedBuild_orTheDarkState_createNothing() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+        StepVerifier.create(p.provision(BUILD, completed(DEVICE, null))).verifyComplete();
+        StepVerifier.create(p.provision(BUILD, new ImageBuildIngestRequest("FAILED", null, null, DEVICE,
+                null, null, null, null, null, null, null, null, "boom", CLIENT))).verifyComplete();
+        StepVerifier.create(NodeReportClientProvisioner.dark().provision(BUILD, completed(DEVICE, CLIENT)))
+                .verifyComplete();
+        assertThat(calls).isEmpty();
+        assertThat(NodeReportClientProvisioner.dark().enabled()).isFalse();
+    }
+
+    @Test
+    void aCasdoorRefusal_stopsTheChain_withoutFailingTheIngest() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(c -> c.target().startsWith("/api/add-application")
+                ? Map.of("status", "error", "msg", "nope") : fresh(c)), "hugmesh", secrets);
+
+        StepVerifier.create(p.provision(BUILD, completed(DEVICE, CLIENT))).verifyComplete();
+
+        assertThat(calls).extracting(c -> c.target().replaceAll("\\?.*", ""))
+                .containsExactly("/api/get-application", "/api/add-application");
+    }
+
+    @Test
+    void theDerivedClientId_hasTheMintedShape() {
+        assertThat(NodeReportClientProvisioner.CLIENT_ID.matcher(CLIENT).matches()).isTrue();
+        assertThat(NodeReportClientProvisioner.clientIdFor("dev-abc")).isEqualTo("node-report-dev-abc");
+    }
+
+    @Test
+    void anOlderReportWithoutTheField_stillBinds() throws Exception {
+        String body = "{\"status\":\"COMPLETED\",\"deviceId\":\"dev-x\",\"k8sSecretName\":null}";
+        // the runtime's mapper (Jackson 3), which must still pick the record's canonical constructor
+        tools.jackson.databind.json.JsonMapper runtime = tools.jackson.databind.json.JsonMapper.builder().build();
+        ImageBuildIngestRequest in = runtime.readValue(body, ImageBuildIngestRequest.class);
+        assertThat(in.nodeReportClientId()).isNull();
+        assertThat(in.deviceId()).isEqualTo("dev-x");
+        assertThat(runtime.readValue("{\"status\":\"COMPLETED\",\"nodeReportClientId\":\"node-report-dev-x\"}",
+                ImageBuildIngestRequest.class).nodeReportClientId()).isEqualTo("node-report-dev-x");
+    }
+}

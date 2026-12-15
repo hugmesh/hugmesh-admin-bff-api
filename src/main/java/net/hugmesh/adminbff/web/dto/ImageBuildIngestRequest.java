@@ -31,6 +31,9 @@ import org.jspecify.annotations.Nullable;
  *       back here; the service stores it only when it equals the value the BFF minted for the
  *       build ({@code DeviceDialIdentity.vaultRefFor}).</li>
  *   <li>{@code message} / {@code error} — human-readable status text.</li>
+ *   <li>{@code nodeReportClientId} — the PUBLIC id of the device's node report client
+ *       (hugmesh-generator#748); its secret reaches the BFF only through the per-device
+ *       ExternalSecret mount, never this body.</li>
  * </ul>
  *
  * <p><b>No Secret name (decision 73a = B, hugmesh-admin-bff-api#53).</b> The body can no longer
@@ -66,7 +69,24 @@ public record ImageBuildIngestRequest(
         @Size(max = 512)  @Nullable String vaultRef,
 
         @Size(max = 1024) @Nullable String message,
-        @Size(max = 1024) @Nullable String error) {
+        @Size(max = 1024) @Nullable String error,
+
+        // ── per-device node report client (hugmesh-generator#748) ──
+        // The client id the key stick minted (node-report-<deviceId>); a public name, never the
+        // secret. It only says the build minted one: the BFF derives the id itself and acts only
+        // when this equals it (NodeReportClientProvisioner).
+        @Size(max = 80) @Nullable String nodeReportClientId) {
+
+    /** The report shape before the node report client field, which builds without one still send. */
+    public ImageBuildIngestRequest(String status, @Nullable String imageRef, @Nullable String keysRef,
+                                   @Nullable String deviceId, @Nullable String machineKeyFp,
+                                   @Nullable String hostname, @Nullable String dialUser,
+                                   @Nullable String hostKeyPub, @Nullable String hostKeyFp,
+                                   @Nullable String dialPubFp, @Nullable String vaultRef,
+                                   @Nullable String message, @Nullable String error) {
+        this(status, imageRef, keysRef, deviceId, machineKeyFp, hostname, dialUser, hostKeyPub,
+                hostKeyFp, dialPubFp, vaultRef, message, error, null);
+    }
 
     public boolean isCompleted() {
         return "COMPLETED".equals(status);
