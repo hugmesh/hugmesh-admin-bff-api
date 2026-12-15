@@ -269,6 +269,16 @@ casdoor:
     organization: "${CASDOOR_ORG:hugmesh}"
     signup-application: "${CASDOOR_ADMIN_SIGNUP_APP:app-admin-bff}"
 
+# Per-device node report clients (hugmesh-generator#748). On a COMPLETED image build that
+# minted one, admin-bff creates the Casdoor client node-report-<device id> from the secret the
+# device's ExternalSecret syncs under secret-dir, plus its svc- account in ROLE_NODE_REPORT.
+# SHIPS DARK: needs this flag AND casdoor.admin.enabled. Off, nodes keep reporting with the
+# shared service token exactly as before.
+node-report:
+  provision:
+    enabled: "${NODE_REPORT_PROVISION_ENABLED:false}"
+    secret-dir: "${NODE_REPORT_SECRET_DIR:/var/run/secrets/node-report}"
+
 # akkoma (Mastodon-API) propagation for announcements with target_akkoma. A
 # published target_akkoma announcement is propagated as a LOCAL-ONLY akkoma server
 # announcement and removed on unpublish/archive/expire/delete. SAFE GATED seam

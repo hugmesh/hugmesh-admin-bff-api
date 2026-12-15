@@ -23,6 +23,7 @@ import net.hugmesh.adminbff.web.dto.BatchImageSpec;
 import net.hugmesh.adminbff.web.dto.BatchTriggerImageBuildRequest;
 import net.hugmesh.adminbff.web.dto.ImageBuildIngestRequest;
 import net.hugmesh.adminbff.web.dto.ImageBuildProgressRequest;
+import net.hugmesh.adminbff.nodereport.NodeReportClientProvisioner;
 import net.hugmesh.adminbff.web.dto.MeshManifest;
 import net.hugmesh.adminbff.web.dto.TriggerImageBuildRequest;
 
@@ -71,7 +72,9 @@ public class ImageBuildService {
     private final DomainRegistry domainRegistry;
     private final WorklistEnvelopeValidator envelopeValidator;
     private final ImageGenConfig imageGenConfig;
+    private final NodeReportClientProvisioner nodeReportClients;
 
+    /** Without a node report provisioner: the client creation stays dark. */
     public ImageBuildService(ImageBuildRepository builds,
                              DeviceSshDialRepository dials,
                              DeviceRegistryRepository devices,
@@ -82,6 +85,22 @@ public class ImageBuildService {
                              DomainRegistry domainRegistry,
                              WorklistEnvelopeValidator envelopeValidator,
                              ImageGenConfig imageGenConfig) {
+        this(builds, dials, devices, orchestrator, artifacts, stepUp, mfaStepUp, domainRegistry,
+                envelopeValidator, imageGenConfig, NodeReportClientProvisioner.dark());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ImageBuildService(ImageBuildRepository builds,
+                             DeviceSshDialRepository dials,
+                             DeviceRegistryRepository devices,
+                             ImageBuildOrchestrator orchestrator,
+                             ImageArtifactStore artifacts,
+                             ImageGenStepUpGate stepUp,
+                             MfaStepUpService mfaStepUp,
+                             DomainRegistry domainRegistry,
+                             WorklistEnvelopeValidator envelopeValidator,
+                             ImageGenConfig imageGenConfig,
+                             NodeReportClientProvisioner nodeReportClients) {
         this.builds = builds;
         this.dials = dials;
         this.devices = devices;
@@ -92,6 +111,7 @@ public class ImageBuildService {
         this.domainRegistry = domainRegistry;
         this.envelopeValidator = envelopeValidator;
         this.imageGenConfig = imageGenConfig;
+        this.nodeReportClients = nodeReportClients;
     }
 
     public boolean launchIsReal() {
@@ -395,6 +415,9 @@ public class ImageBuildService {
             return Mono.just(b);
         }
         return seedNonSecretRegistry(buildId, b, in)
+                // the device's own node report client (hugmesh-generator#748); dark by default,
+                // best-effort, never fails the ingest
+                .then(Mono.defer(() -> nodeReportClients.provision(buildId, in)))
                 // record the non-secret artifact pointers on the build row first
                 .then(builds.recordArtifacts(buildId, in.imageRef(), in.keysRef(), in.error()))
                 .then(orchestrator.ingest(buildId, in.status(), in.imageRef(), in.keysRef(),

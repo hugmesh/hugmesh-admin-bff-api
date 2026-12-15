@@ -1,0 +1,237 @@
+package net.hugmesh.adminbff.nodereport;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.hugmesh.adminbff.imagegen.DeviceDialIdentity;
+import net.hugmesh.adminbff.web.dto.ImageBuildIngestRequest;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+
+/**
+ * Creates a device's own node report client in Casdoor when its image build completes
+ * (hugmesh-generator#748, option A; "Yes, build it" 2026-12-14).
+ *
+ * <p>The generator mints the client with the device's key stick: client id
+ * {@code node-report-<device id>}, a random secret installed on the node, and the same secret
+ * escrowed to Vault ({@code hugmesh/device/<device id>/node-report}, property
+ * {@code client_secret}). A per-device ExternalSecret (the generator's
+ * {@code node-report-externalsecret.tpl.yaml}) syncs it into the Secret
+ * {@code node-report-<device id>}, mounted under {@link #secretDir}. On the build's COMPLETED
+ * ingest this class:
+ * <ol>
+ *   <li>creates the Casdoor application {@code node-report-<device id>} (client-credentials only)
+ *       with that secret, unless it already exists;</li>
+ *   <li>creates its machine account {@code svc-node-report-<device id>}, unless it exists;</li>
+ *   <li>adds that account to {@code ROLE_NODE_REPORT}, the narrow role admin-bff admits on the
+ *       two node report endpoints only.</li>
+ * </ol>
+ * The client is bound to one node on its first report (the report binding guard, admin-bff #245).
+ *
+ * <p>The client id is never taken from the body: it is derived from the device id the BFF minted
+ * for the build, and the body's {@code nodeReportClientId} only says that the build minted one
+ * (it must equal the derived value).
+ *
+ * <p><b>Ships dark.</b> Nothing happens unless both {@code node-report.provision.enabled} and
+ * {@code casdoor.admin.enabled} are true. Every failure is a WARN and never fails the ingest: the
+ * node keeps reporting with the shared service token until its client exists.
+ */
+@Component
+public class NodeReportClientProvisioner {
+
+    private static final Logger log = LoggerFactory.getLogger(NodeReportClientProvisioner.class);
+
+    static final String CLIENT_PREFIX = "node-report-";
+    /** The minted client id shape; the same rule the report binding admits a client by. */
+    static final java.util.regex.Pattern CLIENT_ID = java.util.regex.Pattern.compile("^node-report-[a-z0-9-]{1,64}$");
+    static final String ACCOUNT_PREFIX = "svc-";
+    static final String ROLE = "ROLE_NODE_REPORT";
+    /** The Secret key the ExternalSecret writes, and the file name under the mount. */
+    static final String SECRET_FILE = "client_secret";
+    /** Casdoor applications are owned by the organization's owner, never the org itself
+     *  (see the generator's casdoor init-data notes: a wrong owner makes add-user refuse). */
+    static final String APP_OWNER = "admin";
+
+    private final @Nullable WebClient http;
+    private final String organization;
+    private final Path secretDir;
+
+    @Autowired
+    public NodeReportClientProvisioner(
+            @Value("${node-report.provision.enabled:false}") boolean enabled,
+            @Value("${node-report.provision.secret-dir:/var/run/secrets/node-report}") String secretDir,
+            @Value("${casdoor.admin.enabled:false}") boolean casdoorAdmin,
+            @Value("${casdoor.admin.base-url:${casdoor.gateway-base:http://casdoor.hugmesh-pki.svc.cluster.local:8000}}") String baseUrl,
+            @Value("${casdoor.admin.client-id:admin-bff}") String clientId,
+            @Value("${casdoor.admin.client-secret:}") String clientSecret,
+            @Value("${casdoor.admin.organization:${casdoor.organization:hugmesh}}") String organization) {
+        this(enabled && casdoorAdmin
+                        ? WebClient.builder().baseUrl(baseUrl).defaultHeader("Authorization", "Basic "
+                                + Base64.getEncoder().encodeToString(
+                                        (clientId + ":" + clientSecret).getBytes(StandardCharsets.UTF_8)))
+                                .build()
+                        : null,
+                organization, Path.of(secretDir));
+    }
+
+    /** Test seam: a stubbed WebClient, or null for "dark". */
+    NodeReportClientProvisioner(@Nullable WebClient http, String organization, Path secretDir) {
+        this.http = http;
+        this.organization = organization;
+        this.secretDir = secretDir;
+    }
+
+    /** A provisioner that never does anything (the ships-dark state). */
+    public static NodeReportClientProvisioner dark() {
+        return new NodeReportClientProvisioner(null, "hugmesh", Path.of("/nonexistent"));
+    }
+
+    public boolean enabled() {
+        return http != null;
+    }
+
+    /** The client id the generator mints for a device. */
+    public static String clientIdFor(String deviceId) {
+        return CLIENT_PREFIX + deviceId;
+    }
+
+    /**
+     * Create the build's device report client, when the build completed and minted one. Never
+     * errors: a skip or a Casdoor failure is a WARN.
+     */
+    public Mono<Void> provision(String buildId, ImageBuildIngestRequest in) {
+        if (http == null || !in.isCompleted() || in.nodeReportClientId() == null) {
+            return Mono.empty();
+        }
+        String deviceId = DeviceDialIdentity.mintDeviceId(buildId);
+        String client = clientIdFor(deviceId);
+        if (!deviceId.equals(in.deviceId()) || !client.equals(in.nodeReportClientId())) {
+            log.warn("[node-report] client for build {} skipped: the report does not name the device"
+                    + " minted for this build ({})", buildId, deviceId);
+            return Mono.empty();
+        }
+        if (!CLIENT_ID.matcher(client).matches()) {
+            log.warn("[node-report] client for build {} skipped: derived client id has the wrong shape",
+                    buildId);
+            return Mono.empty();
+        }
+        return readSecret(client)
+                .flatMap(secret -> ensureApplication(client, secret))
+                .then(Mono.defer(() -> ensureAccount(ACCOUNT_PREFIX + client)))
+                .then(Mono.defer(() -> ensureRoleMember(ACCOUNT_PREFIX + client)))
+                .doOnSuccess(v -> log.info("[node-report] report client {} ready for build {}", client, buildId))
+                .onErrorResume(e -> {
+                    log.warn("[node-report] client {} for build {} not created: {}", client, buildId,
+                            e.getMessage());
+                    return Mono.empty();
+                });
+    }
+
+    /** The mounted secret, or an error naming what is missing (never the value). */
+    Mono<String> readSecret(String client) {
+        Path file = secretDir.resolve(client).resolve(SECRET_FILE);
+        return Mono.fromCallable(() -> {
+                    if (!Files.isRegularFile(file)) {
+                        throw new IllegalStateException("no synced secret at " + file
+                                + " (the device's node-report ExternalSecret has not synced)");
+                    }
+                    String secret = Files.readString(file, StandardCharsets.UTF_8).strip();
+                    if (secret.length() < 32) {
+                        throw new IllegalStateException("the synced secret at " + file + " is too short");
+                    }
+                    return secret;
+                })
+                .onErrorMap(IOException.class, e -> new IllegalStateException("cannot read " + file))
+                .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    @SuppressWarnings("unchecked")
+    private Mono<Void> ensureApplication(String client, String secret) {
+        return http.get().uri(u -> u.path("/api/get-application").queryParam("id", APP_OWNER + "/" + client).build())
+                .retrieve().bodyToMono(Map.class)
+                .flatMap(r -> r.get("data") != null ? Mono.<Void>empty() : addApplication(client, secret));
+    }
+
+    private Mono<Void> addApplication(String client, String secret) {
+        Map<String, Object> app = new LinkedHashMap<>();
+        app.put("owner", APP_OWNER);
+        app.put("name", client);
+        app.put("displayName", "hugmesh node report " + client.substring(CLIENT_PREFIX.length()));
+        app.put("organization", organization);
+        app.put("clientId", client);
+        app.put("clientSecret", secret);
+        app.put("grantTypes", List.of("client_credentials"));
+        app.put("redirectUris", List.of());
+        app.put("enablePassword", false);
+        app.put("enableSignUp", false);
+        app.put("expireInHours", 1);
+        app.put("tokenFormat", "JWT");
+        app.put("tokenSigningMethod", "RS256");
+        return http.post().uri("/api/add-application").bodyValue(app).retrieve().bodyToMono(Map.class)
+                .flatMap(r -> requireOk("add-application", r));
+    }
+
+    private Mono<Void> ensureAccount(String account) {
+        return http.get().uri(u -> u.path("/api/get-user").queryParam("id", organization + "/" + account).build())
+                .retrieve().bodyToMono(Map.class)
+                .flatMap(r -> r.get("data") != null ? Mono.<Void>empty() : addAccount(account));
+    }
+
+    private Mono<Void> addAccount(String account) {
+        Map<String, Object> user = new LinkedHashMap<>();
+        user.put("owner", organization);
+        user.put("name", account);
+        user.put("displayName", account);
+        user.put("type", "normal-user");
+        user.put("isAdmin", false);
+        user.put("isForbidden", false);
+        user.put("isDeleted", false);
+        return http.post().uri("/api/add-user").bodyValue(user).retrieve().bodyToMono(Map.class)
+                .flatMap(r -> requireOk("add-user", r));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Mono<Void> ensureRoleMember(String account) {
+        String member = organization + "/" + account;
+        return http.get().uri(u -> u.path("/api/get-role").queryParam("id", organization + "/" + ROLE).build())
+                .retrieve().bodyToMono(Map.class)
+                .flatMap(r -> {
+                    Map<String, Object> role = (Map<String, Object>) r.get("data");
+                    if (role == null) {
+                        return Mono.error(new IllegalStateException(ROLE + " does not exist in Casdoor"));
+                    }
+                    List<String> users = new ArrayList<>();
+                    if (role.get("users") instanceof List<?> l) {
+                        l.forEach(u -> users.add(String.valueOf(u)));
+                    }
+                    if (users.contains(member)) {
+                        return Mono.empty();
+                    }
+                    users.add(member);
+                    Map<String, Object> body = new LinkedHashMap<>(role);
+                    body.put("users", users);
+                    return http.post().uri(u -> u.path("/api/update-role").queryParam("id", organization + "/" + ROLE).build())
+                            .bodyValue(body).retrieve().bodyToMono(Map.class)
+                            .flatMap(res -> requireOk("update-role " + ROLE, res));
+                });
+    }
+
+    private static Mono<Void> requireOk(String what, Map<?, ?> r) {
+        return "ok".equals(r.get("status")) ? Mono.empty()
+                : Mono.error(new IllegalStateException(what + " was refused: " + r.get("msg")));
+    }
+}
