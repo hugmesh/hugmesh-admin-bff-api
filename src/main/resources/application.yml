@@ -270,8 +270,9 @@ casdoor:
     signup-application: "${CASDOOR_ADMIN_SIGNUP_APP:app-admin-bff}"
 
 # Per-device node report clients (hugmesh-generator#748). On a COMPLETED image build that
-# minted one, admin-bff creates the Casdoor client node-report-<device id> from the secret the
-# device's ExternalSecret syncs under secret-dir, plus its svc- account in ROLE_NODE_REPORT.
+# minted one, admin-bff creates the Casdoor client node-report-<device id> from the secret in
+# the file secret-dir/node-report-<device id> (the generator's node-report-clients Secret, one
+# key per device, mounted here), plus its svc- account in ROLE_NODE_REPORT.
 # SHIPS DARK: needs this flag AND casdoor.admin.enabled. Off, nodes keep reporting with the
 # shared service token exactly as before.
 node-report:

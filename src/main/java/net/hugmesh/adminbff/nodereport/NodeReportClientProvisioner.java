@@ -1,5 +1,7 @@
 package net.hugmesh.adminbff.nodereport;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -29,10 +31,11 @@ import reactor.core.scheduler.Schedulers;
  * <p>The generator mints the client with the device's key stick: client id
  * {@code node-report-<device id>}, a random secret installed on the node, and the same secret
  * escrowed to Vault ({@code hugmesh/device/<device id>/node-report}, property
- * {@code client_secret}). A per-device ExternalSecret (the generator's
- * {@code node-report-externalsecret.tpl.yaml}) syncs it into the Secret
- * {@code node-report-<device id>}, mounted under {@link #secretDir}. On the build's COMPLETED
- * ingest this class:
+ * {@code client_secret}). The generator's ExternalSecret {@code node-report-clients} finds every
+ * device's doc and syncs them all into ONE Secret, mounted at {@link #secretDir}: the file
+ * {@code node-report-<device id>} holds the Vault doc as JSON, {@code {"client_secret": "..."}}.
+ * (The older per-device layout, a directory {@code node-report-<device id>/} holding
+ * {@code client_secret}, is still read.) On the build's COMPLETED ingest this class:
  * <ol>
  *   <li>creates the Casdoor application {@code node-report-<device id>} (client-credentials only)
  *       with that secret, unless it already exists;</li>
@@ -60,8 +63,9 @@ public class NodeReportClientProvisioner {
     static final java.util.regex.Pattern CLIENT_ID = java.util.regex.Pattern.compile("^node-report-[a-z0-9-]{1,64}$");
     static final String ACCOUNT_PREFIX = "svc-";
     static final String ROLE = "ROLE_NODE_REPORT";
-    /** The Secret key the ExternalSecret writes, and the file name under the mount. */
+    /** The secret's property in the Vault doc, and its file name in the per-device layout. */
     static final String SECRET_FILE = "client_secret";
+    private static final ObjectMapper JSON = new ObjectMapper();
     /** Casdoor applications are owned by the organization's owner, never the org itself
      *  (see the generator's casdoor init-data notes: a wrong owner makes add-user refuse). */
     static final String APP_OWNER = "admin";
@@ -205,22 +209,47 @@ public class NodeReportClientProvisioner {
 
     /** The mounted secret, or an error naming what is missing (never the value). */
     Mono<String> readSecret(String client) {
-        Path file = secretDir.resolve(client).resolve(SECRET_FILE);
-        return Mono.fromCallable(() -> loadSecret(file))
-                .onErrorMap(IOException.class, e -> new IllegalStateException("cannot read " + file))
+        Path bundled = secretDir.resolve(client);
+        Path perDevice = bundled.resolve(SECRET_FILE);
+        return Mono.fromCallable(() -> loadSecret(bundled, perDevice))
+                .onErrorMap(IOException.class, e -> new IllegalStateException("cannot read " + bundled))
                 .subscribeOn(Schedulers.boundedElastic());
     }
 
-    private static String loadSecret(Path file) throws IOException {
-        if (!Files.isRegularFile(file)) {
-            throw new IllegalStateException("no synced secret at " + file
-                    + " (the device's node-report ExternalSecret has not synced)");
+    /**
+     * The bundle's file {@code <client>} (the Vault doc as JSON) first, else the per-device
+     * {@code <client>/client_secret}. A bundle file that is not JSON is taken as the bare secret.
+     */
+    private static String loadSecret(Path bundled, Path perDevice) throws IOException {
+        String secret;
+        if (Files.isRegularFile(bundled)) {
+            secret = fromBundle(Files.readString(bundled, StandardCharsets.UTF_8).strip(), bundled);
+        } else if (Files.isRegularFile(perDevice)) {
+            secret = Files.readString(perDevice, StandardCharsets.UTF_8).strip();
+        } else {
+            throw new IllegalStateException("no synced secret at " + bundled
+                    + " (the device's Vault escrow is not in the node-report-clients Secret yet)");
         }
-        String secret = Files.readString(file, StandardCharsets.UTF_8).strip();
         if (secret.length() < 32) {
-            throw new IllegalStateException("the synced secret at " + file + " is too short");
+            throw new IllegalStateException("the synced secret at " + bundled + " is too short");
         }
         return secret;
+    }
+
+    private static String fromBundle(String content, Path file) {
+        if (!content.startsWith("{")) {
+            return content;
+        }
+        JsonNode value;
+        try {
+            value = JSON.readTree(content).get(SECRET_FILE);
+        } catch (IOException e) {
+            throw new IllegalStateException("the synced doc at " + file + " is not valid JSON");
+        }
+        if (value == null || !value.isTextual()) {
+            throw new IllegalStateException("the synced doc at " + file + " has no " + SECRET_FILE);
+        }
+        return value.asText().strip();
     }
 
     @SuppressWarnings("unchecked")

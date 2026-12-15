@@ -103,6 +103,11 @@ class NodeReportClientProvisionerTest {
         Files.writeString(dir.resolve("client_secret"), value + "\n");
     }
 
+    /** The bundled layout: one file per device in the node-report-clients Secret. */
+    private void bundledSecret(String content) throws Exception {
+        Files.writeString(secrets.resolve(CLIENT), content);
+    }
+
     private static ImageBuildIngestRequest completed(String deviceId, String clientId) {
         return new ImageBuildIngestRequest("COMPLETED", "img", "keys", deviceId, null, null, null,
                 null, null, null, null, null, null, clientId);
@@ -226,6 +231,63 @@ class NodeReportClientProvisionerTest {
                 ImageBuildIngestRequest.class).nodeReportClientId()).isEqualTo("node-report-dev-x");
     }
 
+    // ── the bundled Secret (node-report-clients): one file per device, the Vault doc as JSON ──
+
+    @Test
+    void bundledSecret_theVaultDocAsJson_isWhatTheClientIsCreatedWith() throws Exception {
+        bundledSecret("{\"client_secret\":\"" + SECRET + "\"}");
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE)).expectNext(CLIENT).verifyComplete();
+
+        assertThat(calls.get(1).body()).containsEntry("clientId", CLIENT).containsEntry("clientSecret", SECRET);
+    }
+
+    @Test
+    void bundledSecret_aBareValue_isTakenAsIs() throws Exception {
+        bundledSecret(SECRET + "\n");
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE)).expectNext(CLIENT).verifyComplete();
+
+        assertThat(calls.get(1).body()).containsEntry("clientSecret", SECRET);
+    }
+
+    @Test
+    void perDeviceLayout_isStillRead() throws Exception {
+        syncedSecret(SECRET);   // the per-device layout: <client>/client_secret
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+
+        StepVerifier.create(p.readSecret(CLIENT)).expectNext(SECRET).verifyComplete();
+    }
+
+    @Test
+    void bundledSecret_withoutClientSecret_orNotJson_isRefused_withoutTheValue() throws Exception {
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+        for (String doc : new String[] {"{\"other\":\"" + SECRET + "\"}", "{\"client_secret\":42}",
+                "{not json " + SECRET}) {
+            bundledSecret(doc);
+            StepVerifier.create(p.provisionDevice(DEVICE))
+                    .expectErrorSatisfies(e -> {
+                        assertThat(refusal(e)).isEqualTo(NodeReportClientProvisioner.Refusal.NO_SECRET);
+                        assertThat(e.getMessage()).doesNotContain(SECRET);
+                    })
+                    .verify();
+        }
+        assertThat(calls).isEmpty();
+    }
+
+    @Test
+    void bundledSecret_tooShort_isRefused() throws Exception {
+        bundledSecret("{\"client_secret\":\"short\"}");
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE))
+                .expectErrorSatisfies(e -> assertThat(e.getMessage()).contains("too short"))
+                .verify();
+        assertThat(calls).isEmpty();
+    }
+
     // ── the admin action for a key-stick device (no build ingest ever runs for it) ──
 
     @Test
@@ -287,7 +349,7 @@ class NodeReportClientProvisionerTest {
         StepVerifier.create(p.provisionDevice(DEVICE))
                 .expectErrorSatisfies(e -> {
                     assertThat(refusal(e)).isEqualTo(NodeReportClientProvisioner.Refusal.NO_SECRET);
-                    assertThat(e.getMessage()).contains("has not synced");
+                    assertThat(e.getMessage()).contains("not in the node-report-clients Secret yet");
                 })
                 .verify();
         assertThat(calls).isEmpty();
