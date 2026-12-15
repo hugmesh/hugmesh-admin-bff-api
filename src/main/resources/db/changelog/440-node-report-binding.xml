@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!--
+      440 — node report client binding (hugmesh-generator#748, option A).
+
+      Each device reports with its own Casdoor client, node-report-<device id>, minted with
+      its key stick. The first report a client makes binds it to that report's machine key;
+      from then on the client may report only for that machine key, and no other client may
+      report for it. One row per client; machine_key_fp is unique, so a node has at most one
+      report client.
+    -->
+    <changeSet id="440-node-report-binding-table" author="hugmesh">
+        <comment>Report client to machine key binding, made on a client's first report.</comment>
+        <createTable tableName="node_report_binding">
+            <column name="client_id" type="varchar(80)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="machine_key_fp" type="varchar(128)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_node_report_binding_fp"/>
+            </column>
+            <column name="bound_at" type="timestamp with time zone" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="440-node-report-binding-grant" author="hugmesh">
+        <preConditions onFail="MARK_RAN" onError="MARK_RAN">
+            <dbms type="postgresql"/>
+        </preConditions>
+        <comment>App role privileges (PG only).</comment>
+        <sql>GRANT SELECT, INSERT ON node_report_binding TO adminbff_app</sql>
+    </changeSet>
+
+</databaseChangeLog>
