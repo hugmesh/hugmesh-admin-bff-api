@@ -57,9 +57,14 @@ class DeviceEnrollmentSelfReportTest {
     @BeforeEach
     void setUpWebTestClient() {
         web = WebTestClient.bindToApplicationContext(context).apply(springSecurity()).build();
+        // the per-device report client binding (#748) admits every caller here; its own
+        // behaviour is NodeReportBindingGuardTest and NodeReportBindingEndpointsTest
+        org.mockito.Mockito.when(reportClients.admit(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(Mono.empty());
     }
 
     @MockitoBean DeviceEnrollmentService enrollment;
+    @MockitoBean net.hugmesh.adminbff.nodereport.NodeReportBindingGuard reportClients;
     @MockitoBean ReactiveJwtDecoder jwtDecoder;
 
     private static DeviceEnrollment row(String fp, long count) {

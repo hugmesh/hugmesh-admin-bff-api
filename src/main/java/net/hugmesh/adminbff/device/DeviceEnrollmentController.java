@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
+import net.hugmesh.adminbff.nodereport.NodeReportBindingGuard;
 import net.hugmesh.adminbff.web.dto.SelfReportRequest;
 
 import java.util.Map;
@@ -43,9 +44,11 @@ public class DeviceEnrollmentController {
     private static final Logger log = LoggerFactory.getLogger(DeviceEnrollmentController.class);
 
     private final DeviceEnrollmentService service;
+    private final NodeReportBindingGuard reportClients;
 
-    public DeviceEnrollmentController(DeviceEnrollmentService service) {
+    public DeviceEnrollmentController(DeviceEnrollmentService service, NodeReportBindingGuard reportClients) {
         this.service = service;
+        this.reportClients = reportClients;
     }
 
     /**
@@ -56,7 +59,9 @@ public class DeviceEnrollmentController {
     @Operation(summary = "Self report", operationId = "deviceEnrollmentSelfReport")
     @PostMapping("/self-report")
     public Mono<ResponseEntity<Map<String, Object>>> selfReport(@Valid @RequestBody SelfReportRequest b) {
-        return service.record(b.machineKeyFp(), b.hostname(), b.meshId(), b.tailnetId())
+        // A per-device report client (#748) may speak only for the node it is bound to.
+        return reportClients.admit(b.machineKeyFp())
+                .then(Mono.defer(() -> service.record(b.machineKeyFp(), b.hostname(), b.meshId(), b.tailnetId())))
                 .doOnNext(e -> log.info("[device-enrollment] self-report fp={} host={} mesh={} count={}",
                         e.machineKeyFp(), e.hostname(), e.meshId(), e.reportCount()))
                 .map(e -> ResponseEntity.ok(Map.of(

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
+import net.hugmesh.adminbff.nodereport.NodeReportBindingGuard;
 import net.hugmesh.adminbff.web.dto.TorOnionReportRequest;
 
 import java.util.LinkedHashMap;
@@ -46,15 +47,19 @@ public class TorInternalController {
     private static final Logger log = LoggerFactory.getLogger(TorInternalController.class);
 
     private final TorNodeService nodes;
+    private final NodeReportBindingGuard reportClients;
 
-    public TorInternalController(TorNodeService nodes) {
+    public TorInternalController(TorNodeService nodes, NodeReportBindingGuard reportClients) {
         this.nodes = nodes;
+        this.reportClients = reportClients;
     }
 
     @Operation(summary = "Report node onions", operationId = "torInternalReportOnions")
     @PostMapping("/onions")
     public Mono<Map<String, Object>> reportOnions(@Valid @RequestBody TorOnionReportRequest body) {
-        return nodes.report(body.machineKeyFp(), body.primary(), body.domains())
+        // A per-device report client (#748) may speak only for the node it is bound to.
+        return reportClients.admit(body.machineKeyFp())
+                .then(Mono.defer(() -> nodes.report(body.machineKeyFp(), body.primary(), body.domains())))
                 .doOnNext(r -> log.info("[tor] onion report fp={} primary={} domains={} count={}",
                         r.machineKeyFp(), r.primaryOnion() != null, r.domainOnions().keySet(),
                         r.reportCount()))
