@@ -12608,6 +12608,11 @@
             "minLength" : 0,
             "type" : "string"
           },
+          "nodeReportClientId" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
           "completed" : {
             "type" : "boolean"
           }
