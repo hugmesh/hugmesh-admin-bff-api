@@ -225,4 +225,92 @@ class NodeReportClientProvisionerTest {
         assertThat(runtime.readValue("{\"status\":\"COMPLETED\",\"nodeReportClientId\":\"node-report-dev-x\"}",
                 ImageBuildIngestRequest.class).nodeReportClientId()).isEqualTo("node-report-dev-x");
     }
+
+    // ── the admin action for a key-stick device (no build ingest ever runs for it) ──
+
+    @Test
+    void adminAction_createsTheSameClient_accountAndRole_fromTheEscrowedSecret() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE)).expectNext(CLIENT).verifyComplete();
+
+        assertThat(calls).extracting(c -> c.method() + " " + c.target().replaceAll("\\?.*", ""))
+                .containsExactly("GET /api/get-application", "POST /api/add-application",
+                        "GET /api/get-user", "POST /api/add-user",
+                        "GET /api/get-role", "POST /api/update-role");
+        assertThat(calls.get(1).body()).containsEntry("clientId", CLIENT).containsEntry("clientSecret", SECRET);
+        assertThat(calls.get(5).body()).containsEntry("users", List.of("hugmesh/svc-" + CLIENT));
+    }
+
+    @Test
+    void adminAction_repeated_changesNothing() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(c -> c.target().startsWith("/api/get-role")
+                ? Map.of("status", "ok", "data", Map.of("name", "ROLE_NODE_REPORT",
+                        "users", List.of("hugmesh/svc-" + CLIENT)))
+                : Map.of("status", "ok", "data", Map.of("name", "x"))), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE)).expectNext(CLIENT).verifyComplete();
+
+        assertThat(calls).allMatch(c -> c.method().equals("GET"));
+    }
+
+    @Test
+    void adminAction_whenOff_isRefused_andCallsNothing() throws Exception {
+        syncedSecret(SECRET);
+        StepVerifier.create(NodeReportClientProvisioner.dark().provisionDevice(DEVICE))
+                .expectErrorSatisfies(e -> assertThat(refusal(e)).isEqualTo(NodeReportClientProvisioner.Refusal.OFF))
+                .verify();
+    }
+
+    @Test
+    void adminAction_refusesADeviceIdOfTheWrongShape_beforeReadingAnything() {
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+        for (String bad : new String[] {"../../etc", "Dev-UPPER", "dev x", "", "a".repeat(70)}) {
+            StepVerifier.create(p.provisionDevice(bad))
+                    .expectErrorSatisfies(e -> assertThat(refusal(e))
+                            .isEqualTo(NodeReportClientProvisioner.Refusal.BAD_DEVICE_ID))
+                    .verify();
+        }
+        StepVerifier.create(p.provisionDevice(null))
+                .expectErrorSatisfies(e -> assertThat(refusal(e))
+                        .isEqualTo(NodeReportClientProvisioner.Refusal.BAD_DEVICE_ID))
+                .verify();
+        assertThat(calls).isEmpty();
+    }
+
+    @Test
+    void adminAction_withoutASyncedSecret_saysSo_andCallsNothing() {
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE))
+                .expectErrorSatisfies(e -> {
+                    assertThat(refusal(e)).isEqualTo(NodeReportClientProvisioner.Refusal.NO_SECRET);
+                    assertThat(e.getMessage()).contains("has not synced");
+                })
+                .verify();
+        assertThat(calls).isEmpty();
+    }
+
+    @Test
+    void adminAction_aCasdoorRefusal_isReported_withoutTheSecret() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(c -> c.target().startsWith("/api/add-application")
+                ? Map.of("status", "error", "msg", "nope") : fresh(c)), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE))
+                .expectErrorSatisfies(e -> {
+                    assertThat(refusal(e)).isEqualTo(NodeReportClientProvisioner.Refusal.CASDOOR);
+                    assertThat(e.getMessage()).contains("nope").doesNotContain(SECRET);
+                })
+                .verify();
+        assertThat(calls).extracting(c -> c.target().replaceAll("\\?.*", ""))
+                .doesNotContain("/api/add-user", "/api/update-role");
+    }
+
+    private static NodeReportClientProvisioner.Refusal refusal(Throwable e) {
+        assertThat(e).isInstanceOf(NodeReportClientProvisioner.ProvisionRefused.class);
+        return ((NodeReportClientProvisioner.ProvisionRefused) e).reason();
+    }
 }

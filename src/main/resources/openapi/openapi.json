@@ -2311,6 +2311,36 @@
         }
       }
     },
+    "/bff/superadmin/node-report-clients/{deviceId}" : {
+      "post" : {
+        "tags" : [ "node-report-client-superadmin-controller" ],
+        "summary" : "Create a device's node report client",
+        "operationId" : "nodeReportClientProvision",
+        "parameters" : [ {
+          "name" : "deviceId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/superadmin/games-services/offers/{domain}" : {
       "get" : {
         "tags" : [ "games-catalog-superadmin-controller" ],
