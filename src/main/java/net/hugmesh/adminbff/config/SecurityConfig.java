@@ -277,17 +277,6 @@ public class SecurityConfig {
         //      phone-wizard) actually presents today, so no caller contract changes.
         // A future endpoint mounted under this prefix now inherits the SERVICE floor instead
         // of silently inheriting permitAll().
-        // Node report channel — a NARROWER credential than SERVICE (hugmesh-generator#748,
-        // operator decision 2026-12-10, option A). The two endpoints a node itself calls get a
-        // dedicated Casdoor client-credentials machine role, ROLE_NODE_REPORT, one client per
-        // device, so a node no longer needs the mesh-wide X-Internal-Token (a stolen node would
-        // otherwise hold ROLE_SERVICE on every /bff/internal/** endpoint). The role is valid for
-        // EXACTLY these two POSTs and nothing else under /bff/internal/**: every other internal
-        // path still falls to the SERVICE rule below. SERVICE stays admitted here so the existing
-        // shared-token callers and the dev/unarmed paths keep working. MUST precede the
-        // /bff/internal/** rule (first-match-wins).
-        ex.pathMatchers(HttpMethod.POST, "/bff/internal/device-enrollment/self-report", "/bff/internal/tor/onions")
-                .hasAnyRole("SERVICE", "NODE_REPORT");
         ex.pathMatchers("/bff/internal/**").hasRole("SERVICE");
         // Fleet-owner surface — the ONE /bff/admin/** path a non-superadmin FLEET_ADMIN
         // capability reaches. MUST precede the generic /bff/admin/** rule below (Spring
