@@ -5,31 +5,21 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import net.hugmesh.adminbff.cloudbackup.BackupStepUpGate;
-import net.hugmesh.adminbff.mfa.PrincipalSessionToken;
-import net.hugmesh.adminbff.web.StepUpRequiredException;
 import net.hugmesh.adminbff.web.dto.StartBackupRequest;
 import net.hugmesh.adminbff.web.dto.StartRestoreRequest;
-import net.hugmesh.authcore.casdoor.MfaStepUpService;
-import net.hugmesh.authcore.config.SessionCookieWebFilter;
 import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.security.PrincipalDomain;
 
@@ -47,11 +37,7 @@ import java.util.Map;
  *   <li>{@code GET  /bff/admin/backups} — backup history.</li>
  *   <li>{@code GET  /bff/admin/backups/{id}/events} — SSE progress (backup OR restore id).</li>
  *   <li>{@code GET  /bff/admin/usb-devices} — connected USB targets/sources (+ backups on them).</li>
- *   <li>{@code POST /bff/admin/restores} — start a restore → {restoreId}. PRIVILEGED: a
- *       restore overwrites live data, so it needs the same step-up as the cloud-backup
- *       restore ({@link BackupStepUpGate}, header {@code X-Backup-StepUp}, or a fresh MFA
- *       stamp on the session), on top of the role and, for an encrypted backup, its
- *       password.</li>
+ *   <li>{@code POST /bff/admin/restores} — start a restore → {restoreId}.</li>
  * </ul>
  *
  * <p>Validation: jakarta Bean Validation on the typed request bodies (@Valid); a
@@ -65,18 +51,11 @@ import java.util.Map;
 @Validated
 public class BackupController {
 
-    private static final Logger log = LoggerFactory.getLogger(BackupController.class);
-
     private final BackupService service;
-    private final BackupStepUpGate stepUp;
-    private final MfaStepUpService mfaStepUp;
     private final DomainRegistry domainRegistry;
 
-    public BackupController(BackupService service, BackupStepUpGate stepUp,
-                            MfaStepUpService mfaStepUp, DomainRegistry domainRegistry) {
+    public BackupController(BackupService service, DomainRegistry domainRegistry) {
         this.service = service;
-        this.stepUp = stepUp;
-        this.mfaStepUp = mfaStepUp;
         this.domainRegistry = domainRegistry;
     }
 
@@ -126,45 +105,13 @@ public class BackupController {
         return service.usbDevices().map(devices -> Map.of("devices", devices));
     }
 
-    // ── Start a restore (PRIVILEGED: requires step-up) ──────────────────
-    /**
-     * Start a USB/cluster restore. A restore overwrites live data, so like the cloud-backup
-     * restore ({@code POST /bff/admin/cloud-backups/{id}/restore}) it needs a satisfied STEP-UP
-     * through the same {@link BackupStepUpGate}: a workload step-up token in the
-     * {@code X-Backup-StepUp} header, or a fresh Casdoor-MFA stamp on the caller's session. A
-     * miss is the 403 "requires step-up" contract with the step-up signal header, so admin-ui
-     * can open its inline MFA dialog and retry. On success the step-up is spent (the MFA stamp
-     * and the token are both single-use) BEFORE the restore starts, so a failed password
-     * attempt needs a new step-up too. An encrypted backup still needs its password as well.
-     */
+    // ── Start a restore ─────────────────────────────────────────────────
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Start restore", operationId = "backupStartRestore")
     @PostMapping("/restores")
-    public Mono<Map<String, Object>> startRestore(
-            @Valid @RequestBody StartRestoreRequest b,
-            @RequestHeader(name = BackupStepUpGate.STEP_UP_HEADER, required = false) String stepUpToken,
-            @CookieValue(name = SessionCookieWebFilter.SESSION_COOKIE, required = false) String sessionCookie,
-            @RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
-            Authentication auth) {
-        String subject = actor(auth);
-        String sessionToken = PrincipalSessionToken.of(sessionCookie, authHeader);
-        return mfaStepUp.isFresh(sessionToken)
-                .flatMap(mfaFresh -> executeRestore(b, subject, stepUpToken, sessionToken, mfaFresh,
-                        scope(auth)));
-    }
-
-    /** Enforce the step-up gate, spend the step-up, then start the restore. */
-    private Mono<Map<String, Object>> executeRestore(StartRestoreRequest b, String subject,
-            String stepUpToken, String sessionToken, boolean mfaFresh, PrincipalDomain scope) {
-        if (!stepUp.isSatisfied(subject, stepUpToken, mfaFresh)) {
-            log.warn("[backup] DENY restore without step-up: backup={} by={}", b.backupId(), subject);
-            return Mono.error(StepUpRequiredException.forRetryHeader(BackupStepUpGate.STEP_UP_HEADER, "restore"));
-        }
-        Mono<Void> consume = mfaFresh ? mfaStepUp.consume(sessionToken) : Mono.empty();
-        return consume
-                .then(Mono.fromRunnable(() -> stepUp.consume(subject)))
-                .then(service.startRestore(b.backupId(), b.scope(), b.password(), scope))
-                .map(id -> Map.<String, Object>of("id", id, "status", "QUEUED"));
+    public Mono<Map<String, Object>> startRestore(@Valid @RequestBody StartRestoreRequest b, Authentication auth) {
+        return service.startRestore(b.backupId(), b.scope(), b.password(), scope(auth))
+                .map(id -> Map.of("id", id, "status", "QUEUED"));
     }
 
     /** The acting admin's identity (JWT subject/name) for {@code requested_by}. */

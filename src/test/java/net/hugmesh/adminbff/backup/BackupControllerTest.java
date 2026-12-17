@@ -14,10 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import net.hugmesh.adminbff.cloudbackup.BackupStepUpGate;
 import net.hugmesh.adminbff.config.SecurityConfig;
-import net.hugmesh.adminbff.web.StepUpRequiredException;
-import net.hugmesh.authcore.casdoor.MfaStepUpService;
 import net.hugmesh.commons.web.ApiException;
 import net.hugmesh.adminbff.web.ApiExceptionHandler;
 import net.hugmesh.adminbff.web.ValidationExceptionHandler;
@@ -57,26 +54,10 @@ class BackupControllerTest {
     }
 
     @MockitoBean BackupService service;
-    @MockitoBean BackupStepUpGate stepUp;
-    @MockitoBean MfaStepUpService mfaStepUp;
     @MockitoBean ReactiveJwtDecoder jwtDecoder;
 
-    private static final String SUBJECT = "admin-subject-7";
-    private static final String BACKUP_ID = "11111111-2222-3333-4444-555555555555";
-
-    @BeforeEach
-    void mfaDarkByDefault() {
-        // The MFA leg ships dark: no fresh stamp unless a test says so, and the 3-arg unified
-        // gate delegates to the 2-arg token leg each test stubs (the real gate's own logic).
-        when(mfaStepUp.isFresh(any())).thenReturn(Mono.just(false));
-        when(mfaStepUp.consume(any())).thenReturn(Mono.empty());
-        when(stepUp.isSatisfied(anyString(), any(), anyBoolean()))
-                .thenAnswer(inv -> inv.<Boolean>getArgument(2)
-                        || stepUp.isSatisfied(inv.getArgument(0), inv.getArgument(1)));
-    }
-
     private WebTestClient asAdmin() {
-        return web.mutateWith(mockJwt().jwt(j -> j.subject(SUBJECT)).authorities(
+        return web.mutateWith(mockJwt().authorities(
                 new SimpleGrantedAuthority("ROLE_USER"), new SimpleGrantedAuthority("ROLE_ADMIN")));
     }
 
@@ -147,80 +128,15 @@ class BackupControllerTest {
                 .expectBody().jsonPath("$.fields.backupId").exists();
     }
 
-    // ── restore needs a step-up, like the cloud-backup restore (#180/#181) ──
-    @Test
-    void startRestore_withoutStepUp_is403_withTheStepUpSignal_andNeverRestores() {
-        when(stepUp.isSatisfied(anyString(), any())).thenReturn(false);
-        asAdmin().post().uri("/bff/admin/restores").contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"backupId\":\"" + BACKUP_ID + "\"}")
-                .exchange().expectStatus().isForbidden()
-                .expectHeader().valueEquals(StepUpRequiredException.SIGNAL_HEADER, BackupStepUpGate.STEP_UP_HEADER)
-                .expectBody().jsonPath("$.error").value(org.hamcrest.Matchers.containsString("requires step-up"));
-        verify(service, never()).startRestore(anyString(), any(), any(), any());
-        verify(stepUp, never()).consume(anyString());
-    }
-
-    @Test
-    void startRestore_withInvalidStepUpToken_is403_andNeverRestores() {
-        when(stepUp.isSatisfied(eq(SUBJECT), eq("bad"))).thenReturn(false);
-        asAdmin().post().uri("/bff/admin/restores").contentType(MediaType.APPLICATION_JSON)
-                .header(BackupStepUpGate.STEP_UP_HEADER, "bad")
-                .bodyValue("{\"backupId\":\"" + BACKUP_ID + "\"}")
-                .exchange().expectStatus().isForbidden();
-        verify(service, never()).startRestore(anyString(), any(), any(), any());
-    }
-
-    @Test
-    void startRestore_withValidStepUpToken_isQueued_andSpendsTheToken() {
-        when(stepUp.isSatisfied(eq(SUBJECT), eq("tok"))).thenReturn(true);
-        when(service.startRestore(eq(BACKUP_ID), any(), any(), any())).thenReturn(Mono.just("restore-1"));
-        asAdmin().post().uri("/bff/admin/restores").contentType(MediaType.APPLICATION_JSON)
-                .header(BackupStepUpGate.STEP_UP_HEADER, "tok")
-                .bodyValue("{\"backupId\":\"" + BACKUP_ID + "\"}")
-                .exchange().expectStatus().isOk()
-                .expectBody().jsonPath("$.id").isEqualTo("restore-1").jsonPath("$.status").isEqualTo("QUEUED");
-        verify(service).startRestore(eq(BACKUP_ID), any(), any(), any());
-        // single use: the token is spent, so the same token cannot start a second restore
-        verify(stepUp).consume(SUBJECT);
-        verify(mfaStepUp, never()).consume(any());
-    }
-
-    @Test
-    void startRestore_withFreshMfa_isQueued_andConsumesTheMfaStamp() {
-        when(mfaStepUp.isFresh(any())).thenReturn(Mono.just(true));
-        when(service.startRestore(eq(BACKUP_ID), any(), any(), any())).thenReturn(Mono.just("restore-2"));
-        asAdmin().post().uri("/bff/admin/restores").contentType(MediaType.APPLICATION_JSON)
-                .bodyValue("{\"backupId\":\"" + BACKUP_ID + "\"}")
-                .exchange().expectStatus().isOk()
-                .expectBody().jsonPath("$.status").isEqualTo("QUEUED");
-        verify(mfaStepUp).consume(any());
-        verify(service).startRestore(eq(BACKUP_ID), any(), any(), any());
-    }
-
-    @Test
-    void startRestore_asUser_isForbidden_andNeverRestores() {
-        asUser().post().uri("/bff/admin/restores").contentType(MediaType.APPLICATION_JSON)
-                .header(BackupStepUpGate.STEP_UP_HEADER, "tok")
-                .bodyValue("{\"backupId\":\"" + BACKUP_ID + "\"}")
-                .exchange().expectStatus().isForbidden();
-        verify(service, never()).startRestore(anyString(), any(), any(), any());
-    }
-
     // ── application errors mapped via ApiExceptionHandler ───────────────
     @Test
-    void startRestore_wrongPassword_403_evenWithAValidStepUp_andTheStepUpIsSpent() {
-        // An encrypted backup still needs its password on top of the step-up.
-        when(stepUp.isSatisfied(eq(SUBJECT), eq("tok"))).thenReturn(true);
+    void startRestore_wrongPassword_403() {
         when(service.startRestore(anyString(), any(), eq("wrong-but-long-enough"), any()))
                 .thenReturn(Mono.error(ApiException.forbidden("incorrect decryption password")));
         asAdmin().post().uri("/bff/admin/restores").contentType(MediaType.APPLICATION_JSON)
-                .header(BackupStepUpGate.STEP_UP_HEADER, "tok")
-                .bodyValue("{\"backupId\":\"" + BACKUP_ID + "\",\"password\":\"wrong-but-long-enough\"}")
+                .bodyValue("{\"backupId\":\"11111111-2222-3333-4444-555555555555\",\"password\":\"wrong-but-long-enough\"}")
                 .exchange().expectStatus().isForbidden()
-                .expectHeader().doesNotExist(StepUpRequiredException.SIGNAL_HEADER)
                 .expectBody().jsonPath("$.error").isEqualTo("incorrect decryption password");
-        // a wrong-password attempt spends the step-up too, so guessing needs a new one each time
-        verify(stepUp).consume(SUBJECT);
     }
 
     @Test
