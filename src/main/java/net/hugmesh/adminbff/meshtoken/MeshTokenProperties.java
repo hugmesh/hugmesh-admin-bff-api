@@ -20,8 +20,7 @@ import java.util.Map;
  * arrives as one env var ({@code APP_MESH_TOKEN_LOGIN_SERVERS}) and a domain's dots would not
  * survive relaxed map binding. Each entry is an access domain this mesh issues tokens for and
  * its headscale URL, which must be {@code https://host[:port]} with the host the domain or a
- * name under it, or a Tor v3 onion {@code http(s)://<56 characters>.onion[:port]} (the token
- * rule, {@link MeshTokenPayload#loginServerProblem}; checked at startup when enabled).
+ * name under it (the token rule; checked at startup when enabled).
  *
  * <p>{@code domain-brands} ({@code <domain>=<brand>,...}) says which tenant brand owns each
  * access domain — the {@code PrincipalDomain} value an ADMIN is walled to. An access domain
@@ -38,7 +37,7 @@ public class MeshTokenProperties {
     private String mesh = "hugmesh-local";
     /** Path of the issuer's Ed25519 private key (OpenSSH or PKCS#8 PEM). Read only when enabled. */
     private String issuerKeyPath = "";
-    /** {@code <domain>=<https url or onion url>[,...]}. */
+    /** {@code <domain>=<https url>[,...]}. */
     private String loginServers = "";
     /** {@code <domain>=<brand>[,...]}; unlisted domains belong to {@code default}. */
     private String domainBrands = "";
@@ -88,9 +87,14 @@ public class MeshTokenProperties {
                 throw new IllegalStateException("app.mesh-token.login-servers: " + domain
                         + " is not a lower-case domain name with at least two labels.");
             }
-            String problem = MeshTokenPayload.loginServerProblem(url, domain);
-            if (!problem.isEmpty()) {
-                throw new IllegalStateException("app.mesh-token.login-servers: for " + domain + ": " + problem);
+            if (!MeshTokenPayload.LOGIN_SERVER_RE.matcher(url).matches() || !MeshTokenPayload.safeAscii(url)) {
+                throw new IllegalStateException("app.mesh-token.login-servers: the login server for " + domain
+                        + " must be https://host[:port] and nothing else.");
+            }
+            String host = MeshTokenPayload.loginServerHost(url);
+            if (!host.equals(domain) && !host.endsWith("." + domain)) {
+                throw new IllegalStateException("app.mesh-token.login-servers: the login server host " + host
+                        + " is outside its access domain " + domain + ".");
             }
             String brand = brands.getOrDefault(domain, DomainRegistry.DEFAULT_DOMAIN);
             out.add(new DomainEntry(domain, url, brand));
