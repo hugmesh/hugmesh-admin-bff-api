@@ -102,7 +102,7 @@ class BackingServiceControllerTest {
     void catalog_superadmin_carriesEnabledFlagAndState() {
         when(service.isEnabled()).thenReturn(false);
         when(service.catalogWithState()).thenReturn(Mono.just(List.of(
-                Map.of("id", "velero-objectstore", "kind", "object-store", "tier", 1,
+                Map.of("id", "velero-objectstore", "kind", "object-storage", "tier", 1,
                         "docsOnly", false, "currentMode", "self-hosted"),
                 Map.of("id", "vault-pki", "kind", "pki", "tier", 3,
                         "docsOnly", true, "currentMode", "self-hosted"))));
