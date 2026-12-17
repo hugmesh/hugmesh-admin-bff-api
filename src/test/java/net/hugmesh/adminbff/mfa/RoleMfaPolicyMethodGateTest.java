@@ -105,7 +105,6 @@ class RoleMfaPolicyMethodGateTest {
 
     @MockitoBean RoleMfaPolicyService service;
     @MockitoBean ReactiveJwtDecoder jwtDecoder;
-    @MockitoBean net.hugmesh.adminbff.account.RegistrationDomainResolver registrationDomains;
 
     @BeforeEach
     void setUpWebTestClient() {
