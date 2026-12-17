@@ -288,6 +288,14 @@ public class SecurityConfig {
         // /bff/internal/** rule (first-match-wins).
         ex.pathMatchers(HttpMethod.POST, "/bff/internal/device-enrollment/self-report", "/bff/internal/tor/onions")
                 .hasAnyRole("SERVICE", "NODE_REPORT");
+        // Moderation delegate — mod-bff's OWN narrow machine login (hugmesh-admin-bff-api#110,
+        // operator answer B). mod-bff writes a moderator's ban / domain-lock here with a Casdoor
+        // client-credentials token carrying ROLE_MOD_DELEGATE, and names the moderator in a
+        // separately verified header (ModerationDelegateController). ONLY that role: not SERVICE
+        // (the shared token must not be able to act as a moderator) and no human role (a human
+        // moderator goes through mod-bff, which applies its own gates first). The shared-token
+        // promotion below skips this prefix for the same reason. MUST precede /bff/internal/**.
+        ex.pathMatchers(MODERATION_DELEGATE_PREFIX + "**").hasRole("MOD_DELEGATE");
         ex.pathMatchers("/bff/internal/**").hasRole("SERVICE");
         // Fleet-owner surface — the ONE /bff/admin/** path a non-superadmin FLEET_ADMIN
         // capability reaches. MUST precede the generic /bff/admin/** rule below (Spring
@@ -398,6 +406,10 @@ public class SecurityConfig {
     /** The internal service-to-service prefix gated to {@code ROLE_SERVICE} above. */
     static final String INTERNAL_PREFIX = "/bff/internal/";
 
+    /** mod-bff's moderation-delegate subtree: gated on ROLE_MOD_DELEGATE alone, never on the
+     *  shared internal token (see {@link #filterInternalRequest}). */
+    static final String MODERATION_DELEGATE_PREFIX = "/bff/internal/moderation-delegate/";
+
     /** Default header carrying the shared internal-service credential (auth-core parity). */
     static final String INTERNAL_TOKEN_HEADER_DEFAULT = "X-Internal-Token";
 
@@ -452,7 +464,14 @@ public class SecurityConfig {
     }
 
     private Mono<Void> filterInternalRequest(ServerWebExchange exchange, WebFilterChain chain) {
-        if (!exchange.getRequest().getPath().value().startsWith(INTERNAL_PREFIX)) {
+        String path = exchange.getRequest().getPath().value();
+        if (!path.startsWith(INTERNAL_PREFIX)) {
+            return chain.filter(exchange);
+        }
+        if (path.startsWith(MODERATION_DELEGATE_PREFIX)) {
+            // Never promote here, armed or not: this filter runs AFTER the resource server, so a
+            // promotion would REPLACE mod-bff's ROLE_MOD_DELEGATE principal with SERVICE, and the
+            // shared token must not reach a moderator's writes (hugmesh-admin-bff-api#110).
             return chain.filter(exchange);
         }
         if (internalToken == null || internalToken.isBlank()) {
