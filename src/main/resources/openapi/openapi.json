@@ -3110,180 +3110,6 @@
         }
       }
     },
-    "/bff/internal/moderation-delegate/domain-lock/{role}/{user}" : {
-      "post" : {
-        "tags" : [ "moderation-delegate-controller" ],
-        "summary" : "Lock domain for a moderator",
-        "operationId" : "modDelegateLockDomain",
-        "parameters" : [ {
-          "name" : "role",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "pattern" : "ROLE_MATRIX_DOMAINLOCKED|ROLE_MASTODON_DOMAINLOCKED",
-            "type" : "string"
-          }
-        }, {
-          "name" : "user",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "maxLength" : 400,
-            "minLength" : 0,
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/DomainLockRequest"
-              }
-            }
-          }
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "object",
-                  "additionalProperties" : {
-                    "type" : "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete" : {
-        "tags" : [ "moderation-delegate-controller" ],
-        "summary" : "Unlock domain for a moderator",
-        "operationId" : "modDelegateUnlockDomain",
-        "parameters" : [ {
-          "name" : "role",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "pattern" : "ROLE_MATRIX_DOMAINLOCKED|ROLE_MASTODON_DOMAINLOCKED",
-            "type" : "string"
-          }
-        }, {
-          "name" : "user",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "maxLength" : 400,
-            "minLength" : 0,
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "object",
-                  "additionalProperties" : {
-                    "type" : "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/bff/internal/moderation-delegate/access-roles/{role}/{user}" : {
-      "post" : {
-        "tags" : [ "moderation-delegate-controller" ],
-        "summary" : "Suspend access role for a moderator",
-        "operationId" : "modDelegateSuspendAccessRole",
-        "parameters" : [ {
-          "name" : "role",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "pattern" : "ROLE_MATRIX|ROLE_MASTODON|ROLE_MESH|PROFILE",
-            "type" : "string"
-          }
-        }, {
-          "name" : "user",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "maxLength" : 400,
-            "minLength" : 0,
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/SuspensionRequest"
-              }
-            }
-          }
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "object",
-                  "additionalProperties" : {
-                    "type" : "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete" : {
-        "tags" : [ "moderation-delegate-controller" ],
-        "summary" : "Clear access role for a moderator",
-        "operationId" : "modDelegateClearAccessRole",
-        "parameters" : [ {
-          "name" : "role",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "pattern" : "ROLE_MATRIX|ROLE_MASTODON|ROLE_MESH|PROFILE",
-            "type" : "string"
-          }
-        }, {
-          "name" : "user",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "maxLength" : 400,
-            "minLength" : 0,
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "object",
-                  "additionalProperties" : {
-                    "type" : "object"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/internal/image-builds/{id}/progress" : {
       "post" : {
         "tags" : [ "image-build-ingest-controller" ],
@@ -12716,57 +12542,6 @@
           }
         }
       },
-      "DomainLockRequest" : {
-        "type" : "object",
-        "properties" : {
-          "user" : {
-            "maxLength" : 400,
-            "minLength" : 0,
-            "type" : "string"
-          },
-          "role" : {
-            "pattern" : "ROLE_MATRIX_DOMAINLOCKED|ROLE_MASTODON_DOMAINLOCKED",
-            "type" : "string"
-          },
-          "reason" : {
-            "maxLength" : 1024,
-            "minLength" : 0,
-            "type" : "string"
-          }
-        }
-      },
-      "SuspensionRequest" : {
-        "type" : "object",
-        "properties" : {
-          "user" : {
-            "maxLength" : 400,
-            "minLength" : 0,
-            "type" : "string"
-          },
-          "role" : {
-            "pattern" : "ROLE_MATRIX|ROLE_MASTODON|ROLE_MESH|PROFILE",
-            "type" : "string"
-          },
-          "ttlSeconds" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "reason" : {
-            "maxLength" : 1024,
-            "minLength" : 0,
-            "type" : "string"
-          },
-          "notifyChannels" : {
-            "maxItems" : 8,
-            "minItems" : 0,
-            "type" : "array",
-            "items" : {
-              "pattern" : "^[a-z][a-z-]{0,31}$",
-              "type" : "string"
-            }
-          }
-        }
-      },
       "ImageBuildProgressRequest" : {
         "type" : "object",
         "properties" : {
@@ -14122,6 +13897,25 @@
           }
         }
       },
+      "DomainLockRequest" : {
+        "type" : "object",
+        "properties" : {
+          "user" : {
+            "maxLength" : 400,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "role" : {
+            "pattern" : "ROLE_MATRIX_DOMAINLOCKED|ROLE_MASTODON_DOMAINLOCKED",
+            "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 1024,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
       "AttachPoolRequest" : {
         "required" : [ "diskSerial", "poolPath" ],
         "type" : "object",
@@ -14791,6 +14585,38 @@
             "maxLength" : 64,
             "minLength" : 0,
             "type" : "string"
+          }
+        }
+      },
+      "SuspensionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "user" : {
+            "maxLength" : 400,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "role" : {
+            "pattern" : "ROLE_MATRIX|ROLE_MASTODON|ROLE_MESH|PROFILE",
+            "type" : "string"
+          },
+          "ttlSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "maxLength" : 1024,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "notifyChannels" : {
+            "maxItems" : 8,
+            "minItems" : 0,
+            "type" : "array",
+            "items" : {
+              "pattern" : "^[a-z][a-z-]{0,31}$",
+              "type" : "string"
+            }
           }
         }
       },
