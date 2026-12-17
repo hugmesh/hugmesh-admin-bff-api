@@ -53,7 +53,7 @@ class MeshUserDirectoryServiceTest {
     }
 
     private static MeshUserRow row(String user, String localpart, String issuer) {
-        return new MeshUserRow("id-" + user, user, localpart, issuer, "sub-" + user, "google", user + "@example.org", "user");
+        return new MeshUserRow("id-" + user, user, localpart, issuer, "sub-" + user, "google", user + "@example.org");
     }
 
     @Test
@@ -206,27 +206,9 @@ class MeshUserDirectoryServiceTest {
     void the_row_carries_provider_colon_handle_for_the_grant_boxes_that_key_on_it_and_null_without_a_pair() {
         when(repo.searchInIssuers(anyCollection(), anyString(), anyString(), anyInt()))
                 .thenReturn(Flux.just(row("alice", "alice", ISSUER_X),
-                        new MeshUserRow("id-x", "nohandle", "nohandle", ISSUER_X, "sub-x", "google", " ", "user")));
+                        new MeshUserRow("id-x", "nohandle", "nohandle", ISSUER_X, "sub-x", "google", " ")));
         StepVerifier.create(service.search(PrincipalDomain.forDomain("brandx"), "a", 10).then(service.search(PrincipalDomain.forDomain("brandx"), "al", 10)))
                 .assertNext(list -> assertThat(list).extracting(MeshUser::identity).containsExactly("google:alice@example.org", null))
-                .verifyComplete();
-    }
-
-    @Test
-    void the_tier_comes_from_the_stored_roles_with_no_casdoor_read_and_casdoor_can_only_raise_it() {
-        when(repo.searchInIssuers(anyCollection(), anyString(), anyString(), anyInt()))
-                .thenReturn(Flux.just(
-                        new MeshUserRow("1", "root", "root", ISSUER_X, "s1", "google", "r@x", "superadmin"),
-                        new MeshUserRow("2", "ann", "ann", ISSUER_X, "s2", "google", "a@x", "admin,user"),
-                        new MeshUserRow("3", "max", "max", ISSUER_X, "s3", "google", "m@x", "ROLE_MOD"),
-                        new MeshUserRow("4", "zed", "zed", ISSUER_X, "s4", "google", "z@x", "user,games"),
-                        new MeshUserRow("5", "ola", "ola", ISSUER_X, "s5", "google", "o@x", null),
-                        new MeshUserRow("6", "up", "up", ISSUER_X, "s6", "google", "u@x", "user")));
-        when(tiers.tiers()).thenReturn(Mono.just(Map.of("up", "admin")));   // casdoor says admin, stored says user: raised
-
-        StepVerifier.create(service.search(PrincipalDomain.forDomain("brandx"), "ro", 25))
-                .assertNext(list -> assertThat(list).extracting(MeshUser::roleGroup)
-                        .containsExactly("superadmin", "admin", "moderator", "member", "member", "admin"))
                 .verifyComplete();
     }
 }
