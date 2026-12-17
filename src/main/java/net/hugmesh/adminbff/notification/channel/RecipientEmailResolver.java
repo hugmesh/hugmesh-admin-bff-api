@@ -12,11 +12,10 @@ import reactor.core.publisher.Mono;
  * that is not email-shaped is treated as no address, so nothing malformed is ever handed to
  * the mail sender.
  *
- * <p><b>No production implementation exists.</b> The source for a real one is the account's
- * stored profile email, which the auth-core {@code CasdoorAdminClient} (2.5.1) cannot read:
- * it has no getter, so that implementation is a cross-repo change and is not wired here.
- * With no {@code RecipientEmailResolver} bean the channel behaves exactly as before: only a
- * subject that is already an address is mailed.
+ * <p>The production implementation is {@link CasdoorRecipientEmailResolver}, which reads the
+ * account's stored profile email from Casdoor. {@code ExternalChannelConfig} uses it when the
+ * auth-core {@code CasdoorAdminClient} exists and no other resolver bean is defined. With no
+ * resolver at all the channel mails only a subject that is already an address.
  */
 @FunctionalInterface
 public interface RecipientEmailResolver {

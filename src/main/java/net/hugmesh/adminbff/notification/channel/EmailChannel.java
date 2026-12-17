@@ -33,9 +33,9 @@ import reactor.core.scheduler.Schedulers;
  * email address is used directly (the resolver is not consulted). Anything else is handed to
  * the optional {@link RecipientEmailResolver}; with no resolver, or when it finds no
  * (well-formed) address, the row is terminally {@link ChannelOutcome#SKIPPED}, and when the
- * lookup itself fails it is {@link ChannelOutcome#FAILED} (retry). No resolver implementation
- * exists in this repo yet (see {@link RecipientEmailResolver}), so today only a subject that
- * is already an address is mailed.
+ * lookup itself fails it is {@link ChannelOutcome#FAILED} (retry). With Casdoor admin enabled
+ * the resolver is {@link CasdoorRecipientEmailResolver}, which reads the account's stored
+ * profile email; the sender stays {@code system@<row domain>} either way.
  */
 @SuppressFBWarnings(value = "EI_EXPOSE_REP2",
         justification = "Spring constructor injection: the container owns these singleton collaborators and they are never mutated by this class after construction; a defensive copy of a bean is meaningless (not caller-owned mutable data).")
