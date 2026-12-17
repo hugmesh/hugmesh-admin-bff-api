@@ -48,10 +48,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * to the Java catalog. Parsing a shell array out of a 2000-line build script from a Java test
  * would be a second copy of that gate that rots on the first reformat.
  *
- * <p><b>Deliberately NOT compared: {@code kind}.</b> The two sides use different KIND
- * vocabularies ({@code object-storage} here, {@code object-store} in the registry, for both
- * {@code velero-objectstore} and {@code federation-bundles}). Decision 92 ruled on the id only;
- * pinning kinds would be a second, unruled decision disguised as a test.
+ * <p><b>{@code kind} is compared too</b> (hugmesh-admin-bff-api#109, operator answer A). Until
+ * then the catalog said {@code object-storage} / {@code analytics} where the registry says
+ * {@code object-store} / {@code clickhouse}; the ruling was to align the catalog to the registry
+ * and pin it here, so the kind a consumer reads from either side is the same string.
  *
  * <p><b>Refreshing the vendored copy.</b> Re-copy it VERBATIM ({@code git show
  * <sha>:specs/cluster/backing-services.yaml}) and update {@link #VENDORED_FROM_SHA}; never
@@ -195,6 +195,33 @@ class BackingServiceCatalogDriftTest {
                 .isEmpty();
         assertThat(compared).as("no catalog row matched the registry, so nothing was compared")
                 .isPositive();
+    }
+
+    @Test
+    void catalogKinds_matchGeneratorRegistry() throws IOException {
+        Source src = resolve();
+        Map<String, Map<String, Object>> registry = registryServices(src);
+        StringBuilder drift = new StringBuilder();
+        int compared = 0;
+        for (BackingServiceCatalog.BackingService svc : BackingServiceCatalog.SERVICES) {
+            Map<String, Object> row = registry.get(svc.id());
+            if (row == null) {
+                continue; // the id test owns id drift; do not double-report it here
+            }
+            compared++;
+            Object kind = row.get("kind");
+            if (!(kind instanceof String k) || !k.equals(svc.kind())) {
+                drift.append("\n  ").append(svc.id()).append(": catalog kind '").append(svc.kind())
+                        .append("', registry kind ").append(kind == null ? "<missing>" : "'" + kind + "'");
+            }
+        }
+        assertThat(drift.toString())
+                .as("kind drift between BackingServiceCatalog and " + src.description()
+                        + " (hugmesh-admin-bff-api#109: the catalog uses the registry's kind "
+                        + "vocabulary verbatim; fix the catalog, never add an alias):")
+                .isEmpty();
+        assertThat(compared).as("no catalog row matched the registry, so no kind was compared")
+                .isEqualTo(BackingServiceCatalog.SERVICES.size());
     }
 
     @Test

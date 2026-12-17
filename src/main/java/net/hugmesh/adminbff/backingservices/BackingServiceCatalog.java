@@ -49,8 +49,9 @@ public final class BackingServiceCatalog {
      * One catalog row. All fields are PUBLIC metadata (never a credential).
      *
      * @param id           the stable catalog id an intent's {@code serviceId} pins
-     * @param kind         the backing-service KIND (object-storage / smtp / kafka / analytics /
-     *                     postgres / cassandra / registry / secrets / pki) — the swap shape
+     * @param kind         the backing-service KIND (object-store / smtp / kafka / clickhouse /
+     *                     postgres / cassandra / registry / secrets / pki) — the swap shape, in
+     *                     the generator registry's vocabulary (hugmesh-admin-bff-api#109)
      * @param tier         the feasibility tier (1 trivial, 2 easy/medium, 3 docs-only)
      * @param displayName  the human name the admin UI renders
      * @param awsTarget    the AWS managed equivalent (public product name)
@@ -74,11 +75,16 @@ public final class BackingServiceCatalog {
         }
     }
 
-    // Kinds (the swap shape a consumer/effector keys on).
-    public static final String KIND_OBJECT_STORAGE = "object-storage";
+    // Kinds (the swap shape a consumer/effector keys on). These are the generator registry's
+    // (specs/cluster/backing-services.yaml) kind strings VERBATIM — hugmesh-admin-bff-api#109,
+    // operator answer A: this catalog said "object-storage" and "analytics" where the registry
+    // says "object-store" and "clickhouse", so anything keying on kind across the boundary (the
+    // GET /bff/superadmin/backing-services rows, the backing-service-mode-changed outbox payload)
+    // would have missed. BackingServiceCatalogDriftTest now pins kind alongside id and tier.
+    public static final String KIND_OBJECT_STORE = "object-store";
     public static final String KIND_SMTP = "smtp";
     public static final String KIND_KAFKA = "kafka";
-    public static final String KIND_ANALYTICS = "analytics";
+    public static final String KIND_CLICKHOUSE = "clickhouse";
     public static final String KIND_POSTGRES = "postgres";
     public static final String KIND_CASSANDRA = "cassandra";
     public static final String KIND_REGISTRY = "registry";
@@ -94,7 +100,7 @@ public final class BackingServiceCatalog {
             // intent named an id the builder dies on. "object-store" is the registry's KIND for
             // two services (this one and federation-bundles), never an id. Liquibase 350 rewrites
             // any stored row; BackingServiceCatalogDriftTest pins the id set both ways.
-            new BackingService("velero-objectstore", KIND_OBJECT_STORAGE, TIER_TRIVIAL,
+            new BackingService("velero-objectstore", KIND_OBJECT_STORE, TIER_TRIVIAL,
                     "Object storage (Velero / MinIO)", "S3", "Blob Storage",
                     "Velero BSL is already the aws-plugin + INI-creds shape — the easiest swap; "
                             + "Azure = the velero-plugin-for-microsoft-azure initContainer."),
@@ -107,11 +113,11 @@ public final class BackingServiceCatalog {
                     "Kafka usage-event bus", "MSK", "Event Hubs",
                     "One bootstrap-servers env + Spring SASL/TLS security props (not declared "
                             + "today); admin-bff degrades to in-memory when absent."),
-            new BackingService("clickhouse", KIND_ANALYTICS, TIER_EASY,
+            new BackingService("clickhouse", KIND_CLICKHOUSE, TIER_EASY,
                     "ClickHouse analytics warehouse", "ClickHouse Cloud", "ClickHouse Cloud",
                     "Three endpoint literals + a TLS delta (8123/9000 -> 8443/9440); no AWS/Azure "
                             + "first-party ClickHouse."),
-            new BackingService("federation-bundles", KIND_OBJECT_STORAGE, TIER_EASY,
+            new BackingService("federation-bundles", KIND_OBJECT_STORE, TIER_EASY,
                     "Federation bundle store", "S3", "Blob Storage",
                     "APP_BUNDLES_STORAGE=s3 already exists (BundleStorageConfig) — a config flag, "
                             + "no manifest surgery."),
