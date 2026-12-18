@@ -10,7 +10,6 @@ import org.springframework.web.reactive.function.client.WebClient;
 import net.hugmesh.adminbff.notification.SystemChannelTokens;
 import net.hugmesh.adminbff.announcement.AnnouncementMastodonClient;
 import net.hugmesh.adminbff.homeserver.HomeserverAdminClient;
-import net.hugmesh.authcore.casdoor.CasdoorAdminClient;
 
 import java.time.Duration;
 
@@ -67,28 +66,19 @@ public class ExternalChannelConfig {
      * The email channel adapter. The {@link JavaMailSender} is only autoconfigured when
      * {@code spring.mail.host} is set, so it is injected via {@link ObjectProvider} and the
      * channel reports unavailable when absent — keeping a SMTP-less run clean.
-     * {@code MAIL_PROVIDER} → {@code spring.mail.*} is the per-brand SMTP secret.
-     *
-     * <p>Non-address subjects are resolved by a {@link RecipientEmailResolver} bean when one
-     * is defined; otherwise, when the {@link CasdoorAdminClient} exists
-     * ({@code casdoor.admin.enabled}), by a {@link CasdoorRecipientEmailResolver} reading the
-     * profile email from Casdoor; with neither, only subjects that already are addresses are
-     * mailed.
+     * {@code MAIL_PROVIDER} → {@code spring.mail.*} is the per-brand SMTP secret. A
+     * {@link RecipientEmailResolver} bean, if one exists, resolves non-address subjects; none
+     * is defined in this repo.
      */
     @Bean
     public EmailChannel emailNotificationChannel(
             ObjectProvider<JavaMailSender> mailSenderProvider,
             ObjectProvider<RecipientEmailResolver> resolverProvider,
-            ObjectProvider<CasdoorAdminClient> casdoorProvider,
             @Value("${notify.email.enabled:false}") boolean enabled,
             @Value("${spring.mail.host:}") String smtpHost) {
         JavaMailSender sender = mailSenderProvider.getIfAvailable();
         boolean smtpConfigured = sender != null && smtpHost != null && !smtpHost.isBlank();
-        RecipientEmailResolver resolver = resolverProvider.getIfAvailable(() -> {
-            CasdoorAdminClient casdoor = casdoorProvider.getIfAvailable();
-            return casdoor == null ? null : new CasdoorRecipientEmailResolver(casdoor);
-        });
-        return new EmailChannel(sender, enabled, smtpConfigured, resolver);
+        return new EmailChannel(sender, enabled, smtpConfigured, resolverProvider.getIfAvailable());
     }
 
     /**
