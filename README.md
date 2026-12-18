@@ -728,12 +728,19 @@ The Job, RBAC and storage are in `src/main/resources/jobs/README.md`.
   - `GET /bff/admin/tor/nodes` lists each node as `{primary, domains: {slug: onion}}`. A
     SUPERADMIN sees everything. A domain ADMIN sees only their own domain's onion (the
     primary only for `default`), with node identity and routing redacted.
-  - `PUT /bff/admin/tor/nodes/{fp}/upstream` (SUPERADMIN) manages a node's
+  - `PUT /bff/admin/tor/nodes/{fp}/upstream` (SUPERADMIN, plus step-up in the
+    `X-TorUpstream-StepUp` header or a fresh MFA stamp, #116) manages a node's
     `/etc/hugmesh/tor/upstream` (`null` = the agent's default `127.0.0.1:443`), validated
-    against the agent's own `host:port` rule.
+    against the agent's own `host:port` rule. It re-points every onion on the node, so it
+    takes the same second-factor check as Go live and image builds.
   - The per-domain list `/etc/hugmesh/tor/domains` is the `tor-onion` key of
     `/bff/admin/domain-capabilities` (unmanaged until a SUPERADMIN writes its `' global'`
     row).
+  - **Both files stay managed for good** (#116, operator decision). After the first
+    upstream PUT, the node's upstream file is managed from here; after the first
+    `' global'` `tor-onion` row, the domains file is. There is no "release to unmanaged"
+    path back to the image bake or a person, by design: a `null` upstream means "manage it
+    as the agent's default", not "stop managing", and `domain_capability` has no delete.
   - Both files reach the node only through the signed per-node
     `GET /bff/admin/tor/export?node=` (canonical `v1-tor` bytes + detached Ed25519; an
     unknown fingerprint gets an empty body). The node-side consumer that fetches it and

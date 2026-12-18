@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -43,6 +44,8 @@ import static org.springframework.security.test.web.reactive.server.SecurityMock
  *   <li>list: SUPERADMIN and ADMIN reach it (the ADMIN redaction is the service's, pinned in
  *       {@link TorNodeServiceTest}); the ADMIN call is scoped, not superadmin; MOD/USER 403;</li>
  *   <li>set upstream and export: SUPERADMIN only; ADMIN/USER 403 and never reach the service;</li>
+ *   <li>set upstream also needs step-up (#116): without a valid {@code X-TorUpstream-StepUp}
+ *       token or a fresh MFA stamp it is a 403 with the step-up signal and nothing is written;</li>
  *   <li>a refused upstream surfaces as 422.</li>
  * </ul>
  */
@@ -63,6 +66,20 @@ class TorAdminControllerTest {
     @MockitoBean TorExportService export;
     @MockitoBean TorRotationService rotations;
     @MockitoBean ReactiveJwtDecoder jwtDecoder;
+    @MockitoBean TorUpstreamStepUpGate stepUp;
+    @MockitoBean net.hugmesh.authcore.casdoor.MfaStepUpService mfaStepUp;
+
+    private static final String STEP_UP = TorUpstreamStepUpGate.STEP_UP_HEADER;
+    private static final String TOKEN = "step-up-token";
+
+    @BeforeEach
+    void stepUpDefaults() {
+        // The MFA leg ships dark: only the workload token satisfies, and only TOKEN is valid.
+        when(mfaStepUp.isFresh(any())).thenReturn(Mono.just(false));
+        when(mfaStepUp.consume(any())).thenReturn(Mono.empty());
+        when(stepUp.isSatisfied(anyString(), any(), anyBoolean()))
+                .thenAnswer(inv -> inv.<Boolean>getArgument(2) || TOKEN.equals(inv.getArgument(1)));
+    }
 
     private WebTestClient as(String... roles) {
         SimpleGrantedAuthority[] a = new SimpleGrantedAuthority[roles.length + 1];
@@ -111,7 +128,7 @@ class TorAdminControllerTest {
     void setUpstream_asSuperadmin_isAllowed() {
         when(nodes.setUpstream(eq("fp-1"), eq("10.0.0.7:443"), anyString())).thenReturn(Mono.just(
                 new TorNodeConfig("fp-1", true, "10.0.0.7:443", 1L, "root", Instant.now())));
-        as("SUPERADMIN").put().uri("/bff/admin/tor/nodes/fp-1/upstream")
+        as("SUPERADMIN").put().uri("/bff/admin/tor/nodes/fp-1/upstream").header(STEP_UP, TOKEN)
                 .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"upstream\":\"10.0.0.7:443\"}")
                 .exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$.upstream").isEqualTo("10.0.0.7:443")
@@ -123,7 +140,7 @@ class TorAdminControllerTest {
     void setUpstream_nullBody_meansTheAgentDefault() {
         when(nodes.setUpstream(eq("fp-1"), isNull(), anyString())).thenReturn(Mono.just(
                 new TorNodeConfig("fp-1", true, null, 2L, "root", Instant.now())));
-        as("SUPERADMIN").put().uri("/bff/admin/tor/nodes/fp-1/upstream")
+        as("SUPERADMIN").put().uri("/bff/admin/tor/nodes/fp-1/upstream").header(STEP_UP, TOKEN)
                 .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"upstream\":null}")
                 .exchange().expectStatus().isOk();
         verify(nodes).setUpstream(eq("fp-1"), isNull(), anyString());
@@ -133,9 +150,38 @@ class TorAdminControllerTest {
     void setUpstream_refused_is422() {
         when(nodes.setUpstream(anyString(), anyString(), anyString()))
                 .thenReturn(Mono.error(ApiException.unprocessable("upstream must be one host:port token")));
-        as("SUPERADMIN").put().uri("/bff/admin/tor/nodes/fp-1/upstream")
+        as("SUPERADMIN").put().uri("/bff/admin/tor/nodes/fp-1/upstream").header(STEP_UP, TOKEN)
                 .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"upstream\":\"bad value\"}")
                 .exchange().expectStatus().isEqualTo(422);
+    }
+
+    @Test
+    void setUpstream_withoutStepUp_is403WithTheSignal_andWritesNothing() {
+        as("SUPERADMIN").put().uri("/bff/admin/tor/nodes/fp-1/upstream")
+                .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"upstream\":\"10.0.0.7:443\"}")
+                .exchange().expectStatus().isForbidden()
+                .expectHeader().valueEquals("X-Step-Up-Required", STEP_UP);
+        verify(nodes, never()).setUpstream(any(), any(), any());
+    }
+
+    @Test
+    void setUpstream_withAnInvalidStepUp_is403_andWritesNothing() {
+        as("SUPERADMIN").put().uri("/bff/admin/tor/nodes/fp-1/upstream").header(STEP_UP, "bad")
+                .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"upstream\":\"10.0.0.7:443\"}")
+                .exchange().expectStatus().isForbidden();
+        verify(nodes, never()).setUpstream(any(), any(), any());
+    }
+
+    @Test
+    void setUpstream_aFreshMfaStamp_satisfiesStepUp_andIsConsumed() {
+        when(mfaStepUp.isFresh(any())).thenReturn(Mono.just(true));
+        when(nodes.setUpstream(eq("fp-1"), eq("10.0.0.7:443"), anyString())).thenReturn(Mono.just(
+                new TorNodeConfig("fp-1", true, "10.0.0.7:443", 3L, "root", Instant.now())));
+        as("SUPERADMIN").put().uri("/bff/admin/tor/nodes/fp-1/upstream")
+                .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"upstream\":\"10.0.0.7:443\"}")
+                .exchange().expectStatus().isOk();
+        verify(mfaStepUp).consume(any());
+        verify(nodes).setUpstream(eq("fp-1"), eq("10.0.0.7:443"), anyString());
     }
 
     @Test
