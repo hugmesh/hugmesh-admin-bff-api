@@ -1302,6 +1302,57 @@
         }
       }
     },
+    "/bff/admin/argocd/applications/{name}/workloads/{kind}/{workload}/resources" : {
+      "put" : {
+        "tags" : [ "argo-admin-controller" ],
+        "summary" : "Edit cpu/memory requests and limits of one workload",
+        "operationId" : "argoAdminSetResources",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "workload",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResourcesUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkloadResources"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/apps/{app}/attributes" : {
       "get" : {
         "tags" : [ "content-edit-controller" ],
@@ -6727,6 +6778,145 @@
         }
       }
     },
+    "/bff/admin/argocd/applications/{name}/workloads/{kind}/{workload}/scale" : {
+      "post" : {
+        "tags" : [ "argo-admin-controller" ],
+        "summary" : "Start / stop / scale a workload (replicas 0 stops it)",
+        "operationId" : "argoAdminScale",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "workload",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ScaleBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/argocd/applications/{name}/workloads/{kind}/{workload}/restart" : {
+      "post" : {
+        "tags" : [ "argo-admin-controller" ],
+        "summary" : "Rolling restart of a workload (type its name)",
+        "operationId" : "argoAdminRestart",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "workload",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmBody"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/argocd/applications/{name}/sync" : {
+      "post" : {
+        "tags" : [ "argo-admin-controller" ],
+        "summary" : "Sync an application (type its name to confirm)",
+        "operationId" : "argoAdminSync",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SyncRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SyncResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/announcements" : {
       "get" : {
         "tags" : [ "announcement-admin-controller" ],
@@ -10143,6 +10333,156 @@
         }
       }
     },
+    "/bff/admin/argocd/applications" : {
+      "get" : {
+        "tags" : [ "argo-admin-controller" ],
+        "summary" : "List Argo CD applications",
+        "operationId" : "argoAdminList",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ArgoAppList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/argocd/applications/{name}" : {
+      "get" : {
+        "tags" : [ "argo-admin-controller" ],
+        "summary" : "One application with its resource tree",
+        "operationId" : "argoAdminGet",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ArgoAppDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/argocd/applications/{name}/workloads" : {
+      "get" : {
+        "tags" : [ "argo-admin-controller" ],
+        "summary" : "Compute settings of an application's workloads",
+        "operationId" : "argoAdminWorkloads",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WorkloadResourceList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/argocd/applications/{name}/pods" : {
+      "get" : {
+        "tags" : [ "argo-admin-controller" ],
+        "summary" : "Pods of an application: state, restarts, cpu/memory",
+        "operationId" : "argoAdminPods",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PodOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/argocd/applications/{name}/pods/{pod}/logs" : {
+      "get" : {
+        "tags" : [ "argo-admin-controller" ],
+        "summary" : "Tail of a pod's log",
+        "operationId" : "argoAdminPodLogs",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pod",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "container",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "tail",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 200
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/plain" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/anubis/status" : {
       "get" : {
         "tags" : [ "anubis-controller" ],
@@ -10742,6 +11082,47 @@
                   "additionalProperties" : {
                     "type" : "object"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/argocd/applications/{name}/pods/{pod}" : {
+      "delete" : {
+        "tags" : [ "argo-admin-controller" ],
+        "summary" : "Delete one pod (its controller recreates it)",
+        "operationId" : "argoAdminDeletePod",
+        "parameters" : [ {
+          "name" : "name",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pod",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "confirm",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ActionResult"
                 }
               }
             }
@@ -11728,6 +12109,60 @@
           "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "ContainerResources" : {
+        "type" : "object",
+        "properties" : {
+          "container" : {
+            "type" : "string"
+          },
+          "cpuRequest" : {
+            "type" : "string"
+          },
+          "memoryRequest" : {
+            "type" : "string"
+          },
+          "cpuLimit" : {
+            "type" : "string"
+          },
+          "memoryLimit" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ResourcesUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "containers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContainerResources"
+            }
+          }
+        }
+      },
+      "WorkloadResources" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "namespace" : {
+            "type" : "string"
+          },
+          "qosClass" : {
+            "type" : "string"
+          },
+          "containers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContainerResources"
+            }
           }
         }
       },
@@ -14778,6 +15213,71 @@
           }
         }
       },
+      "ScaleBody" : {
+        "type" : "object",
+        "properties" : {
+          "replicas" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "confirm" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ActionResult" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "target" : {
+            "type" : "string"
+          },
+          "accepted" : {
+            "type" : "boolean"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ConfirmBody" : {
+        "type" : "object",
+        "properties" : {
+          "confirm" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SyncRequest" : {
+        "type" : "object",
+        "properties" : {
+          "confirm" : {
+            "type" : "string"
+          }
+        }
+      },
+      "SyncResult" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "accepted" : {
+            "type" : "boolean"
+          },
+          "phase" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
       "AllowlistRequest" : {
         "type" : "object",
         "properties" : {
@@ -15978,6 +16478,265 @@
       },
       "ServerSentEventJobEvent" : {
         "type" : "object"
+      },
+      "ArgoApp" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "project" : {
+            "type" : "string"
+          },
+          "namespace" : {
+            "type" : "string"
+          },
+          "syncStatus" : {
+            "type" : "string"
+          },
+          "health" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "string"
+          },
+          "repoUrl" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "targetRevision" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ArgoAppList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ArgoApp"
+            }
+          },
+          "unavailable" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ArgoAppDetail" : {
+        "type" : "object",
+        "properties" : {
+          "app" : {
+            "$ref" : "#/components/schemas/ArgoApp"
+          },
+          "resourceTree" : {
+            "$ref" : "#/components/schemas/ResourceTree"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ResourceNode" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "namespace" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "health" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ResourceTree" : {
+        "type" : "object",
+        "properties" : {
+          "nodes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ResourceNode"
+            }
+          }
+        }
+      },
+      "WorkloadResourceList" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkloadResources"
+            }
+          },
+          "unavailable" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ContainerState" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "image" : {
+            "type" : "string"
+          },
+          "ready" : {
+            "type" : "boolean"
+          },
+          "restarts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PodInfo" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "namespace" : {
+            "type" : "string"
+          },
+          "workloadKind" : {
+            "type" : "string"
+          },
+          "workload" : {
+            "type" : "string"
+          },
+          "phase" : {
+            "type" : "string"
+          },
+          "ready" : {
+            "type" : "string"
+          },
+          "restarts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "node" : {
+            "type" : "string"
+          },
+          "ip" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string"
+          },
+          "qosClass" : {
+            "type" : "string"
+          },
+          "cpuMillicores" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "memoryBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "containers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContainerState"
+            }
+          }
+        }
+      },
+      "PodOverview" : {
+        "type" : "object",
+        "properties" : {
+          "workloads" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pods" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "podsReady" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "restarts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cpuMillicores" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "memoryBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "metricsAvailable" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkloadSummary"
+            }
+          },
+          "unavailable" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "WorkloadSummary" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "namespace" : {
+            "type" : "string"
+          },
+          "desired" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ready" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "updated" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "available" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PodInfo"
+            }
+          }
+        }
       },
       "RouteRuleDeleteRequest" : {
         "required" : [ "id" ],
