@@ -6,6 +6,10 @@ import io.fabric8.kubernetes.api.model.ResourceRequirements;
 import io.fabric8.kubernetes.api.model.apps.Deployment;
 import io.fabric8.kubernetes.api.model.apps.StatefulSet;
 import io.fabric8.kubernetes.api.model.Container;
+import io.fabric8.kubernetes.api.model.ContainerStatus;
+import io.fabric8.kubernetes.api.model.Pod;
+import io.fabric8.kubernetes.api.model.LabelSelector;
+import io.fabric8.kubernetes.api.model.metrics.v1beta1.PodMetrics;
 import io.fabric8.kubernetes.api.model.PodSpec;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.dsl.base.ResourceDefinitionContext;
@@ -210,4 +214,158 @@ public class ArgoAdminService {
     private static void put(Map<String, Object> m, String k, String v) {
         if (v != null && !v.isBlank()) m.put(k, v);
     }
+
+    // ── pods: live state, usage, and podman-style controls ──────────────────────────────────────
+
+    private static final java.time.format.DateTimeFormatter ISO = java.time.format.DateTimeFormatter.ISO_INSTANT;
+
+    private Map<String, long[]> usage(String ns) {
+        Map<String, long[]> out = new HashMap<>();
+        try {
+            for (PodMetrics pm : k8s().top().pods().inNamespace(ns).metrics().getItems()) {
+                long cpu = 0, mem = 0;
+                for (var c : pm.getContainers()) {
+                    cpu += c.getUsage().get("cpu") == null ? 0 : c.getUsage().get("cpu").getNumericalAmount().movePointRight(3).longValue();
+                    mem += c.getUsage().get("memory") == null ? 0 : c.getUsage().get("memory").getNumericalAmount().longValue();
+                }
+                out.put(pm.getMetadata().getName(), new long[] {cpu, mem});
+            }
+        } catch (Exception e) {
+            log.debug("[argo-admin] metrics unavailable in {}: {}", ns, e.toString());
+            return null;
+        }
+        return out;
+    }
+
+    private PodInfo toPod(Pod p, String kind, String workload, Map<String, long[]> usage) {
+        int ready = 0, total = 0, restarts = 0;
+        List<ContainerState> cs = new ArrayList<>();
+        if (p.getStatus() != null && p.getStatus().getContainerStatuses() != null) {
+            for (ContainerStatus c : p.getStatus().getContainerStatuses()) {
+                total++; if (Boolean.TRUE.equals(c.getReady())) ready++;
+                int r = c.getRestartCount() == null ? 0 : c.getRestartCount(); restarts += r;
+                String st = "unknown", reason = null;
+                if (c.getState() != null) {
+                    if (c.getState().getRunning() != null) st = "running";
+                    else if (c.getState().getWaiting() != null) { st = "waiting"; reason = c.getState().getWaiting().getReason(); }
+                    else if (c.getState().getTerminated() != null) { st = "terminated"; reason = c.getState().getTerminated().getReason(); }
+                }
+                cs.add(new ContainerState(c.getName(), c.getImage(), Boolean.TRUE.equals(c.getReady()), r, st, reason));
+            }
+        }
+        if (total == 0) total = p.getSpec().getContainers().size();
+        long[] u = usage == null ? null : usage.get(p.getMetadata().getName());
+        return new PodInfo(p.getMetadata().getName(), p.getMetadata().getNamespace(), kind, workload,
+                p.getMetadata().getDeletionTimestamp() != null ? "Terminating" : p.getStatus().getPhase(),
+                ready + "/" + total, restarts, p.getSpec().getNodeName(), p.getStatus().getPodIP(),
+                p.getStatus().getStartTime(), p.getStatus().getQosClass(),
+                u == null ? null : u[0], u == null ? null : u[1], cs);
+    }
+
+    private List<Pod> podsOf(String ns, LabelSelector sel) {
+        if (sel == null || sel.getMatchLabels() == null || sel.getMatchLabels().isEmpty()) return List.of();
+        return k8s().pods().inNamespace(ns).withLabels(sel.getMatchLabels()).list().getItems();
+    }
+
+    public PodOverview pods(String appName) {
+        ArgoAppDetail d = detail(appName);
+        if (d == null) return null;
+        Map<String, Map<String, long[]>> usageByNs = new HashMap<>();
+        List<WorkloadSummary> items = new ArrayList<>();
+        boolean metrics = false;
+        int pods = 0, ready = 0, restarts = 0; long cpu = 0, mem = 0;
+        for (ResourceNode n : d.resourceTree().nodes()) {
+            if (n.namespace() == null || !("Deployment".equals(n.kind()) || "StatefulSet".equals(n.kind()))) continue;
+            LabelSelector sel; int desired, rdy, upd, avail;
+            if ("Deployment".equals(n.kind())) {
+                Deployment x = k8s().apps().deployments().inNamespace(n.namespace()).withName(n.name()).get();
+                if (x == null) continue;
+                sel = x.getSpec().getSelector(); desired = nz(x.getSpec().getReplicas());
+                rdy = nz(x.getStatus().getReadyReplicas()); upd = nz(x.getStatus().getUpdatedReplicas()); avail = nz(x.getStatus().getAvailableReplicas());
+            } else {
+                StatefulSet x = k8s().apps().statefulSets().inNamespace(n.namespace()).withName(n.name()).get();
+                if (x == null) continue;
+                sel = x.getSpec().getSelector(); desired = nz(x.getSpec().getReplicas());
+                rdy = nz(x.getStatus().getReadyReplicas()); upd = nz(x.getStatus().getUpdatedReplicas()); avail = rdy;
+            }
+            Map<String, long[]> u = usageByNs.computeIfAbsent(n.namespace(), this::usage);
+            if (u != null) metrics = true;
+            List<PodInfo> pi = new ArrayList<>();
+            for (Pod p : podsOf(n.namespace(), sel)) {
+                PodInfo i = toPod(p, n.kind(), n.name(), u);
+                pi.add(i); pods++; restarts += i.restarts();
+                String[] r = i.ready().split("/"); if (r[0].equals(r[1]) && "Running".equals(i.phase())) ready++;
+                if (i.cpuMillicores() != null) { cpu += i.cpuMillicores(); mem += i.memoryBytes(); }
+            }
+            pi.sort((a, b) -> a.name().compareTo(b.name()));
+            items.add(new WorkloadSummary(n.kind(), n.name(), n.namespace(), desired, rdy, upd, avail, pi));
+        }
+        return new PodOverview(items.size(), pods, ready, restarts, metrics ? cpu : null, metrics ? mem : null, metrics, items, false);
+    }
+
+    private static int nz(Integer i) { return i == null ? 0 : i; }
+
+    private void requireMember(String appName, String kind, String name) {
+        ArgoAppDetail d = detail(appName);
+        if (d == null) throw new IllegalArgumentException("no such application");
+        for (ResourceNode n : d.resourceTree().nodes())
+            if (kind.equals(n.kind()) && name.equals(n.name()) && n.namespace() != null) { return; }
+        throw new IllegalArgumentException("the workload does not belong to this application");
+    }
+
+    private String nsOf(String appName, String kind, String name) {
+        for (ResourceNode n : detail(appName).resourceTree().nodes())
+            if (kind.equals(n.kind()) && name.equals(n.name())) return n.namespace();
+        throw new IllegalArgumentException("the workload does not belong to this application");
+    }
+
+    /** Rolling restart: the same annotation `kubectl rollout restart` writes. */
+    public ActionResult restartWorkload(String appName, String kind, String name) {
+        requireMember(appName, kind, name); String ns = nsOf(appName, kind, name);
+        String body = "{\"spec\":{\"template\":{\"metadata\":{\"annotations\":{\"kubectl.kubernetes.io/restartedAt\":\"" + java.time.Instant.now() + "\"}}}}}";
+        var ctx = io.fabric8.kubernetes.client.dsl.base.PatchContext.of(io.fabric8.kubernetes.client.dsl.base.PatchType.STRATEGIC_MERGE);
+        if ("Deployment".equals(kind)) k8s().apps().deployments().inNamespace(ns).withName(name).patch(ctx, body);
+        else k8s().apps().statefulSets().inNamespace(ns).withName(name).patch(ctx, body);
+        log.info("[argo-admin] restart {}/{} in {}", kind, name, ns);
+        return new ActionResult("restart", kind + "/" + name, true, "Rolling restart requested");
+    }
+
+    /** Start/stop/scale: replicas 0 stops the workload (its pods are removed), >0 starts it. */
+    public ActionResult scaleWorkload(String appName, String kind, String name, int replicas) {
+        if (replicas < 0 || replicas > 20) throw new IllegalArgumentException("replicas must be 0..20");
+        requireMember(appName, kind, name); String ns = nsOf(appName, kind, name);
+        if ("Deployment".equals(kind)) k8s().apps().deployments().inNamespace(ns).withName(name).scale(replicas);
+        else k8s().apps().statefulSets().inNamespace(ns).withName(name).scale(replicas);
+        log.info("[argo-admin] scale {}/{} in {} -> {}", kind, name, ns, replicas);
+        return new ActionResult("scale", kind + "/" + name, true, replicas == 0 ? "Stopped (0 replicas)" : "Scaled to " + replicas);
+    }
+
+    private Pod ownedPod(String appName, String podName) {
+        PodOverview o = pods(appName);
+        if (o == null) throw new IllegalArgumentException("no such application");
+        for (WorkloadSummary w : o.items()) for (PodInfo p : w.pods()) if (p.name().equals(podName)) {
+            return k8s().pods().inNamespace(p.namespace()).withName(podName).get();
+        }
+        throw new IllegalArgumentException("the pod does not belong to this application");
+    }
+
+    /** Delete one pod; its controller recreates it (a single-pod restart). */
+    public ActionResult deletePod(String appName, String podName) {
+        Pod p = ownedPod(appName, podName);
+        if (p == null) throw new IllegalArgumentException("no such pod");
+        k8s().pods().inNamespace(p.getMetadata().getNamespace()).withName(podName).delete();
+        log.info("[argo-admin] delete pod {} in {}", podName, p.getMetadata().getNamespace());
+        return new ActionResult("delete-pod", podName, true, "Pod deleted; its controller recreates it");
+    }
+
+    public String logs(String appName, String podName, String container, int tail) {
+        Pod p = ownedPod(appName, podName);
+        if (p == null) throw new IllegalArgumentException("no such pod");
+        int t = Math.max(1, Math.min(tail, 2000));
+        var res = k8s().pods().inNamespace(p.getMetadata().getNamespace()).withName(podName);
+        return (container == null || container.isBlank()) ? res.tailingLines(t).getLog()
+                : res.inContainer(container).tailingLines(t).getLog();
+    }
+
+    private static final String UNUSED = "";
 }

@@ -33,6 +33,25 @@ public final class ArgoAdminModels {
 
     public record ResourcesUpdate(List<ContainerResources> containers) {}
 
+    public record ContainerState(String name, String image, boolean ready, int restarts, String state, String reason) {}
+
+    /** One pod with its live usage (null when the metrics API is unavailable). */
+    public record PodInfo(String name, String namespace, String workloadKind, String workload, String phase,
+                          String ready, int restarts, String node, String ip, String startedAt, String qosClass,
+                          Long cpuMillicores, Long memoryBytes, List<ContainerState> containers) {}
+
+    public record WorkloadSummary(String kind, String name, String namespace, int desired, int ready, int updated,
+                                  int available, List<PodInfo> pods) {}
+
+    public record PodOverview(int workloads, int pods, int podsReady, int restarts, Long cpuMillicores, Long memoryBytes,
+                              boolean metricsAvailable, List<WorkloadSummary> items, boolean unavailable) {}
+
+    public record ConfirmBody(String confirm) {}
+
+    public record ScaleBody(Integer replicas, String confirm) {}
+
+    public record ActionResult(String action, String target, boolean accepted, String message) {}
+
     public static Map<String, Object> asMap(Object o) {
         @SuppressWarnings("unchecked") Map<String, Object> m = (Map<String, Object>) o;
         return m;

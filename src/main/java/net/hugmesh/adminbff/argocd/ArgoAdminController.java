@@ -20,6 +20,7 @@ import java.util.concurrent.Callable;
 @RequestMapping("/bff/admin/argocd")
 public class ArgoAdminController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ArgoAdminController.class);
     private final ArgoAdminService service;
 
     public ArgoAdminController(ArgoAdminService service) { this.service = service; }
@@ -31,7 +32,7 @@ public class ArgoAdminController {
         return Mono.fromCallable(c).subscribeOn(Schedulers.boundedElastic())
                 .onErrorMap(IllegalArgumentException.class, e -> new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage()))
                 .onErrorMap(e -> !(e instanceof ResponseStatusException) && !(e instanceof IllegalArgumentException),
-                        e -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Argo CD is unreachable"));
+                        e -> { log.warn("[argo-admin] cluster call failed: {}", e.toString()); return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Argo CD is unreachable"); });
     }
 
     private static <T> Mono<T> orNotFound(Mono<T> m) {
@@ -85,5 +86,56 @@ public class ArgoAdminController {
             return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "containers required"));
         }
         return orNotFound(run(() -> service.updateResources(name, kind, workload, body)));
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
+    @Operation(summary = "Pods of an application: state, restarts, cpu/memory", operationId = "argoAdminPods")
+    @GetMapping("/applications/{name}/pods")
+    public Mono<PodOverview> pods(@PathVariable String name) {
+        if (!service.available()) return Mono.just(new PodOverview(0, 0, 0, 0, null, null, false, List.of(), true));
+        return orNotFound(run(() -> service.pods(name)));
+    }
+
+    private static Mono<Void> needConfirm(String expected, String got) {
+        return expected.equals(got) ? Mono.empty()
+                : Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "confirm must equal '" + expected + "'"));
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
+    @Operation(summary = "Rolling restart of a workload (type its name)", operationId = "argoAdminRestart")
+    @PostMapping("/applications/{name}/workloads/{kind}/{workload}/restart")
+    public Mono<ActionResult> restart(@PathVariable String name, @PathVariable String kind,
+                                      @PathVariable String workload, @RequestBody ConfirmBody body) {
+        return needConfirm(workload, body == null ? null : body.confirm())
+                .then(Mono.defer(() -> orNotFound(run(() -> service.restartWorkload(name, kind, workload)))));
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
+    @Operation(summary = "Start / stop / scale a workload (replicas 0 stops it)", operationId = "argoAdminScale")
+    @PostMapping("/applications/{name}/workloads/{kind}/{workload}/scale")
+    public Mono<ActionResult> scale(@PathVariable String name, @PathVariable String kind,
+                                    @PathVariable String workload, @RequestBody ScaleBody body) {
+        if (body == null || body.replicas() == null) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "replicas required"));
+        }
+        return needConfirm(workload, body.confirm())
+                .then(Mono.defer(() -> orNotFound(run(() -> service.scaleWorkload(name, kind, workload, body.replicas())))));
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
+    @Operation(summary = "Delete one pod (its controller recreates it)", operationId = "argoAdminDeletePod")
+    @DeleteMapping("/applications/{name}/pods/{pod}")
+    public Mono<ActionResult> deletePod(@PathVariable String name, @PathVariable String pod,
+                                        @RequestParam(name = "confirm", required = false) String confirm) {
+        return needConfirm(pod, confirm).then(Mono.defer(() -> orNotFound(run(() -> service.deletePod(name, pod)))));
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
+    @Operation(summary = "Tail of a pod's log", operationId = "argoAdminPodLogs")
+    @GetMapping(value = "/applications/{name}/pods/{pod}/logs", produces = "text/plain")
+    public Mono<String> logs(@PathVariable String name, @PathVariable String pod,
+                             @RequestParam(name = "container", required = false) String container,
+                             @RequestParam(name = "tail", defaultValue = "200") int tail) {
+        return orNotFound(run(() -> service.logs(name, pod, container, tail)));
     }
 }
