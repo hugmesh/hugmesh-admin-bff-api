@@ -180,7 +180,8 @@ class StepUpEmissionSeamTest {
             "X-MeshToken-StepUp",
             "X-PhoneLock-StepUp",
             "X-ServiceStore-StepUp",
-            "X-SshKeyIssue-StepUp"));
+            "X-SshKeyIssue-StepUp",
+            "X-TorUpstream-StepUp"));
 
     /**
      * Value-shaped strings that are deliberately OUTSIDE the signal vocabulary, each confined to

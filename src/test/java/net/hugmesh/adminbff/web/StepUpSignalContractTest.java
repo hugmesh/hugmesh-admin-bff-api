@@ -148,6 +148,8 @@ class StepUpSignalContractTest {
         assertThat(PhoneLockStepUpGate.STEP_UP_HEADER).isEqualTo("X-PhoneLock-StepUp");
         assertThat(ServiceStoreStepUpGate.STEP_UP_HEADER).isEqualTo("X-ServiceStore-StepUp");
         assertThat(SshKeyIssueStepUpGate.STEP_UP_HEADER).isEqualTo("X-SshKeyIssue-StepUp");
+        assertThat(net.hugmesh.adminbff.tor.TorUpstreamStepUpGate.STEP_UP_HEADER)
+                .isEqualTo("X-TorUpstream-StepUp");
     }
 
     // ── (2) THE NEGATIVE: an ordinary error carries NO signal ──────────────────────────
