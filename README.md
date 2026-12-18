@@ -727,7 +727,9 @@ The Job, RBAC and storage are in `src/main/resources/jobs/README.md`.
     channel as the device-enrollment self-report, and it is telemetry only.
   - `GET /bff/admin/tor/nodes` lists each node as `{primary, domains: {slug: onion}}`. A
     SUPERADMIN sees everything. A domain ADMIN sees only their own domain's onion (the
-    primary only for `default`), with node identity and routing redacted.
+    primary only for `default`), with node identity and routing redacted. The admin
+    still sees `lastReportedAt`, so they can tell whether the node serving their onion is
+    still reporting.
   - `PUT /bff/admin/tor/nodes/{fp}/upstream` (SUPERADMIN, plus step-up in the
     `X-TorUpstream-StepUp` header or a fresh MFA stamp, #116) manages a node's
     `/etc/hugmesh/tor/upstream` (`null` = the agent's default `127.0.0.1:443`), validated

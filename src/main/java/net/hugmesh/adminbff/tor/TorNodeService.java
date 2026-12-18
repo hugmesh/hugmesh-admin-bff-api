@@ -168,6 +168,9 @@ public class TorNodeService {
      * telemetry). The admin sees the onion the node exports for their own slug, and the
      * primary onion only when their domain is {@code default} (the primary is the default
      * brand's door). Node identity, residency and routing are never shown to an ADMIN.
+     * {@code lastReportedAt} is kept on purpose: it tells the admin whether the node that
+     * serves their onion is still reporting, which they need to judge their own door, and it
+     * says nothing about where the node is or how it routes (hugmesh-admin-bff-api#116 item 3).
      */
     static TorNodeView redactFor(TorNodeView v, String domain) {
         if (!v.registered() || domain == null || domain.isBlank()) {

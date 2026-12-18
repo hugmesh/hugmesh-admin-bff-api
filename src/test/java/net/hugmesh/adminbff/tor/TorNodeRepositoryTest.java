@@ -69,6 +69,27 @@ class TorNodeRepositoryTest {
         assertThat(count("tor_node_report", "fp-1")).isEqualTo(1L);
     }
 
+    /**
+     * A re-report keeps {@code first_reported_at} and moves only {@code last_reported_at}
+     * (hugmesh-admin-bff-api#116 item 4). The first stamp is back-dated so a conflict arm that
+     * reset it to {@code now()} could not pass by landing in the same instant.
+     */
+    @Test
+    void report_rereport_keepsFirstReportedAt_movesLastReportedAt() {
+        TorNodeReportRowRepository repo = reports();
+        repo.upsert("fp-t", A, TorNodeReport.encodeDomainOnions(Map.of())).block();
+        db.sql("UPDATE tor_node_report SET first_reported_at = TIMESTAMPTZ '2020-01-01 00:00:00+00', "
+                        + "last_reported_at = TIMESTAMPTZ '2020-01-01 00:00:00+00' WHERE machine_key_fp = :fp")
+                .bind("fp", "fp-t").fetch().rowsUpdated().block();
+        java.time.Instant firstStamp = java.time.Instant.parse("2020-01-01T00:00:00Z");
+
+        repo.upsert("fp-t", A, TorNodeReport.encodeDomainOnions(Map.of())).block();
+        TorNodeReport again = repo.findByMachineKeyFp("fp-t").block().toDomain();
+        assertThat(again.firstReportedAt()).isEqualTo(firstStamp);
+        assertThat(again.lastReportedAt()).isAfter(firstStamp);
+        assertThat(again.reportCount()).isEqualTo(2L);
+    }
+
     @Test
     void report_beforeMint_nullPrimary_emptyDomains() {
         reports().upsert("fp-2", null, "").block();
