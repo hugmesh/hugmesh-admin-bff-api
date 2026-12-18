@@ -10,8 +10,6 @@ import org.springframework.web.reactive.function.client.WebClient;
 import net.hugmesh.adminbff.announcement.AnnouncementMastodonClient;
 import net.hugmesh.adminbff.homeserver.HomeserverAdminClient;
 import net.hugmesh.adminbff.notification.SystemChannelTokens;
-import net.hugmesh.authcore.casdoor.CasdoorAdminClient;
-import reactor.core.publisher.Mono;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,9 +18,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /**
  * Recipient resolution for the email channel, against an in-memory resolver and a mock
@@ -103,7 +98,7 @@ class EmailChannelRecipientResolverTest {
         assertThat(sent).isEmpty();
     }
 
-    // ── wiring: a user-supplied resolver wins, else Casdoor when its client exists ───────
+    // ── wiring: no resolver bean is defined here, a user-supplied one is picked up ───────
     @Configuration(proxyBeanMethods = false)
     static class Collaborators {
         @Bean
@@ -152,47 +147,5 @@ class EmailChannelRecipientResolverTest {
                 .run(ctx -> assertThat(ctx.getBean(EmailChannel.class)
                         .send("brandx", "hugmesh/alice", new ChannelMessage("c", "T", "B")).block())
                         .isEqualTo(ChannelOutcome.SENT));
-    }
-
-    private static CasdoorAdminClient casdoorWith(String username, String email) {
-        CasdoorAdminClient casdoor = mock(CasdoorAdminClient.class);
-        when(casdoor.organization()).thenReturn("hugmesh");
-        when(casdoor.lookupEmail(any())).thenReturn(Mono.empty());
-        when(casdoor.lookupEmail(username)).thenReturn(Mono.just(email));
-        return casdoor;
-    }
-
-    @Test
-    void withTheCasdoorClient_andNoResolverBean_theProfileEmailIsMailed() {
-        CasdoorAdminClient casdoor = casdoorWith("alice", "alice@mail.test");
-        runner.withBean(CasdoorAdminClient.class, () -> casdoor)
-                .run(ctx -> {
-                    JavaMailSender mail = ctx.getBean(JavaMailSender.class);
-                    List<SimpleMailMessage> mailed = new ArrayList<>();
-                    doAnswer(inv -> mailed.add(inv.getArgument(0))).when(mail).send(any(SimpleMailMessage.class));
-                    EmailChannel ch = ctx.getBean(EmailChannel.class);
-
-                    assertThat(ch.send("brandx", "hugmesh/alice", new ChannelMessage("c", "T", "B")).block())
-                            .isEqualTo(ChannelOutcome.SENT);
-                    assertThat(ch.send("brandx", "hugmesh/ghost", new ChannelMessage("c", "T", "B")).block())
-                            .isEqualTo(ChannelOutcome.SKIPPED);
-                    assertThat(mailed).hasSize(1);
-                    assertThat(mailed.get(0).getTo()).containsExactly("alice@mail.test");
-                    assertThat(mailed.get(0).getFrom()).isEqualTo("system@brandx");
-                });
-    }
-
-    @Test
-    void aResolverBean_winsOverTheCasdoorClient() {
-        CasdoorAdminClient casdoor = casdoorWith("alice", "casdoor@mail.test");
-        runner.withBean(CasdoorAdminClient.class, () -> casdoor)
-                .withBean(RecipientEmailResolver.class,
-                        () -> new InMemoryRecipientEmailResolver().with("hugmesh/alice", "alice@mail.test"))
-                .run(ctx -> {
-                    assertThat(ctx.getBean(EmailChannel.class)
-                            .send("brandx", "hugmesh/alice", new ChannelMessage("c", "T", "B")).block())
-                            .isEqualTo(ChannelOutcome.SENT);
-                    verify(casdoor, never()).lookupEmail(any());
-                });
     }
 }
