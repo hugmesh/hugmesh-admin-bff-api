@@ -14,7 +14,7 @@
   <parent>
     <groupId>net.hugmesh</groupId>
     <artifactId>hugmesh-parent</artifactId>
-    <version>2.10.0-beta.4</version>
+    <version>2.10.0-beta.3</version>
     <relativePath/>
   </parent>
 
@@ -30,6 +30,9 @@
   <version>0.6.2-beta.1</version>
 
   <properties>
+    <!-- Until hugmesh-parent manages 2.7.0-beta.6: lookupEmail (auth-core #47) is needed by the
+         Casdoor recipient-email resolver. Drop this line when the parent catches up. -->
+    <hugmesh-auth-core.version>2.7.0-beta.6</hugmesh-auth-core.version>
     <!-- java.version (25), encoding, the hugmesh-commons version, the AWS SDK
          BOM version, the resilience4j version and the springdoc version are all
          inherited from hugmesh-parent. ONLY the repo-specific pins stay.
