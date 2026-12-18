@@ -79,7 +79,8 @@ public class GitHubPrWriter implements RepoWriter {
             java.util.List<String> removes = deletes.stream().map(d -> path(where, d)).toList();
             String repo = where.repo();
             return get("/repos/" + repo).flatMap(r -> openPullRequest(repo,
-                    r.path("default_branch").asText("main"), writes, removes, title, body));
+                    r.path("default_branch").asText("main"), writes, removes, title, body))
+                    .onErrorMap(WebClientResponseException.class, e -> explain(repo, e));
         });
     }
 
@@ -142,5 +143,19 @@ public class GitHubPrWriter implements RepoWriter {
                 .defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
                 .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
                 .build();
+    }
+
+    /** GitHub answers 404 for a private repository the token cannot see, so a bare 500 told the
+     *  admin nothing. Say what to check; the token itself never appears in the message. */
+    static RuntimeException explain(String repo, WebClientResponseException e) {
+        int code = e.getStatusCode().value();
+        if (code == 404 || code == 403 || code == 401) {
+            return net.hugmesh.commons.web.ApiException.badGateway("GitHub refused the page proposal for "
+                    + repo + " (HTTP " + code + "). The access token cannot reach that repository: check that "
+                    + "the token's owner is the repository's organisation, that the repository is selected "
+                    + "for the token, that the organisation has approved it, and that it may write contents "
+                    + "and pull requests.");
+        }
+        return e;
     }
 }
