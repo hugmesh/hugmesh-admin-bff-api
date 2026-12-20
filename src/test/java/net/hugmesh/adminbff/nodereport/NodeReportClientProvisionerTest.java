@@ -98,6 +98,28 @@ class NodeReportClientProvisionerTest {
         return Map.of("status", "ok");
     }
 
+    /** The application as Casdoor's get-application returns it to an admin client (secret in clear). */
+    private static Map<String, Object> existing(String storedSecret) {
+        return Map.of("owner", "admin", "name", CLIENT, "organization", "hugmesh", "clientId", CLIENT,
+                "clientSecret", storedSecret, "grantTypes", List.of("client_credentials"),
+                "enablePassword", false, "expireInHours", 1);
+    }
+
+    /** Casdoor already has the account and the role membership; the application answers {@code app}. */
+    private Map<String, Object> withApp(Call c, Map<String, Object> app) {
+        if (c.target().startsWith("/api/get-application")) {
+            return Map.of("status", "ok", "data", app);
+        }
+        if (c.target().startsWith("/api/get-role")) {
+            return Map.of("status", "ok", "data", Map.of("name", "ROLE_NODE_REPORT",
+                    "users", List.of("hugmesh/svc-" + CLIENT)));
+        }
+        if (c.method().equals("GET")) {
+            return Map.of("status", "ok", "data", Map.of("name", "svc-" + CLIENT));
+        }
+        return Map.of("status", "ok");
+    }
+
     private void syncedSecret(String value) throws Exception {
         Path dir = Files.createDirectories(secrets.resolve(CLIENT));
         Files.writeString(dir.resolve("client_secret"), value + "\n");
@@ -144,7 +166,7 @@ class NodeReportClientProvisionerTest {
         var p = new NodeReportClientProvisioner(casdoor(c -> c.target().startsWith("/api/get-role")
                 ? Map.of("status", "ok", "data", Map.of("name", "ROLE_NODE_REPORT",
                         "users", List.of("hugmesh/other", "hugmesh/svc-" + CLIENT)))
-                : Map.of("status", "ok", "data", Map.of("name", "x"))), "hugmesh", secrets);
+                : Map.of("status", "ok", "data", existing(SECRET))), "hugmesh", secrets);
 
         StepVerifier.create(p.provision(BUILD, completed(DEVICE, CLIENT))).verifyComplete();
 
@@ -311,7 +333,7 @@ class NodeReportClientProvisionerTest {
         var p = new NodeReportClientProvisioner(casdoor(c -> c.target().startsWith("/api/get-role")
                 ? Map.of("status", "ok", "data", Map.of("name", "ROLE_NODE_REPORT",
                         "users", List.of("hugmesh/svc-" + CLIENT)))
-                : Map.of("status", "ok", "data", Map.of("name", "x"))), "hugmesh", secrets);
+                : Map.of("status", "ok", "data", existing(SECRET))), "hugmesh", secrets);
 
         StepVerifier.create(p.provisionDevice(DEVICE)).expectNext(CLIENT).verifyComplete();
 
@@ -369,6 +391,131 @@ class NodeReportClientProvisionerTest {
                 .verify();
         assertThat(calls).extracting(c -> c.target().replaceAll("\\?.*", ""))
                 .doesNotContain("/api/add-user", "/api/update-role");
+    }
+
+    // ── re-keying: a new stick is a new secret; Casdoor's copy must follow it ──
+
+    private static final String OLD_SECRET = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+
+    @Test
+    void reKeyedDevice_theClientsSecretIsReplaced_onlyThatColumn_restOfTheAppKept() throws Exception {
+        bundledSecret("{\"client_secret\":\"" + SECRET + "\"}");
+        var p = new NodeReportClientProvisioner(casdoor(c -> withApp(c, existing(OLD_SECRET))), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE)).expectNext(CLIENT).verifyComplete();
+
+        assertThat(calls).extracting(c -> c.method() + " " + c.target().replaceAll("\\?.*", ""))
+                .containsExactly("GET /api/get-application", "POST /api/update-application",
+                        "GET /api/get-user", "GET /api/get-role");
+        Call update = calls.get(1);
+        assertThat(update.target()).contains("id=admin/" + CLIENT).contains("columns=clientSecret");
+        assertThat(update.body()).containsEntry("clientSecret", SECRET).containsEntry("clientId", CLIENT)
+                .containsEntry("organization", "hugmesh").containsEntry("name", CLIENT)
+                .containsEntry("grantTypes", List.of("client_credentials"));
+    }
+
+    @Test
+    void reKeyedDevice_onTheBuildIngest_isReplacedToo() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(c -> withApp(c, existing(OLD_SECRET))), "hugmesh", secrets);
+
+        StepVerifier.create(p.provision(BUILD, completed(DEVICE, CLIENT))).verifyComplete();
+
+        assertThat(calls).extracting(c -> c.target().replaceAll("\\?.*", ""))
+                .contains("/api/update-application");
+    }
+
+    @Test
+    void aMaskedStoredSecret_countsAsDifferent_andIsReplaced() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(c -> withApp(c, existing("***"))), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE)).expectNext(CLIENT).verifyComplete();
+
+        assertThat(calls.get(1).target()).startsWith("/api/update-application");
+        assertThat(calls.get(1).body()).containsEntry("clientSecret", SECRET);
+    }
+
+    @Test
+    void anAppOfThatNameWithAnotherClientId_isLeftAlone_andTheChainStops() throws Exception {
+        syncedSecret(SECRET);
+        Map<String, Object> foreign = new java.util.HashMap<>(existing(OLD_SECRET));
+        foreign.put("clientId", "someone-else");
+        var p = new NodeReportClientProvisioner(casdoor(c -> withApp(c, foreign)), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE))
+                .expectErrorSatisfies(e -> {
+                    assertThat(refusal(e)).isEqualTo(NodeReportClientProvisioner.Refusal.CASDOOR);
+                    assertThat(e.getMessage()).contains("another client id").doesNotContain(SECRET);
+                })
+                .verify();
+        assertThat(calls).extracting(Call::method).containsOnly("GET");
+        assertThat(calls).hasSize(1);
+    }
+
+    @Test
+    void aRefusedSecretReplacement_isReported_withoutTheSecret() throws Exception {
+        syncedSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(c -> c.target().startsWith("/api/update-application")
+                ? Map.of("status", "error", "msg", "denied") : withApp(c, existing(OLD_SECRET))), "hugmesh", secrets);
+
+        StepVerifier.create(p.provisionDevice(DEVICE))
+                .expectErrorSatisfies(e -> {
+                    assertThat(refusal(e)).isEqualTo(NodeReportClientProvisioner.Refusal.CASDOOR);
+                    assertThat(e.getMessage()).contains("update-application").contains("denied")
+                            .doesNotContain(SECRET).doesNotContain(OLD_SECRET);
+                })
+                .verify();
+    }
+
+    // ── what the sweep reads: the mounted devices, and one device brought in line ──
+
+    @Test
+    void syncedClients_listsBundleFilesAndPerDeviceDirs_ofTheMintedShapeOnly() throws Exception {
+        Files.writeString(secrets.resolve("node-report-dev-aaa"), SECRET);
+        Files.createDirectories(secrets.resolve("node-report-dev-bbb"));
+        Files.writeString(secrets.resolve("node-report-dev-bbb").resolve("client_secret"), SECRET);
+        Files.createDirectories(secrets.resolve("node-report-dev-empty"));            // no secret inside
+        Files.createDirectories(secrets.resolve("..2026_12_20_06_00_00.123"));      // kubelet's own
+        Files.writeString(secrets.resolve("..data"), "x");
+        Files.writeString(secrets.resolve("node-report-Dev-UPPER"), SECRET);
+        Files.writeString(secrets.resolve("other-file"), SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+
+        StepVerifier.create(p.syncedClients().collectList())
+                .expectNext(List.of("node-report-dev-aaa", "node-report-dev-bbb"))
+                .verifyComplete();
+        assertThat(calls).isEmpty();
+    }
+
+    @Test
+    void syncedClients_isEmpty_whenDark_orNothingIsMounted() throws Exception {
+        bundledSecret(SECRET);
+        StepVerifier.create(NodeReportClientProvisioner.dark().syncedClients()).verifyComplete();
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh",
+                secrets.resolve("absent"));
+        StepVerifier.create(p.syncedClients()).verifyComplete();
+    }
+
+    @Test
+    void reconcile_skipsCasdoor_whenTheSecretStillHasTheAppliedFingerprint() throws Exception {
+        bundledSecret(SECRET);
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+        String fp = NodeReportClientProvisioner.fingerprint(SECRET);
+
+        StepVerifier.create(p.reconcile(CLIENT, fp)).expectNext(fp).verifyComplete();
+        assertThat(calls).isEmpty();
+
+        StepVerifier.create(p.reconcile(CLIENT, null)).expectNext(fp).verifyComplete();
+        assertThat(calls).extracting(Call::method).contains("POST");
+        assertThat(fp).hasSize(64).doesNotContain(SECRET);
+    }
+
+    @Test
+    void reconcile_refusesANameOfTheWrongShape() {
+        var p = new NodeReportClientProvisioner(casdoor(NodeReportClientProvisionerTest::fresh), "hugmesh", secrets);
+        StepVerifier.create(p.reconcile("../node-report-x", null)).expectError(IllegalArgumentException.class).verify();
+        assertThat(calls).isEmpty();
     }
 
     private static NodeReportClientProvisioner.Refusal refusal(Throwable e) {

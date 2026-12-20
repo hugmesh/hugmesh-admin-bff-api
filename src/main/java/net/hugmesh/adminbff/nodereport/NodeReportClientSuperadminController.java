@@ -22,8 +22,10 @@ import reactor.core.publisher.Mono;
  * <p>A device set up from a key stick never reports a cluster build, so the build ingest that
  * creates its Casdoor client never runs for it. This action does the same work from the device's
  * escrowed secret: the Casdoor application {@code node-report-<deviceId>}, its machine account and
- * its {@code ROLE_NODE_REPORT} membership, each only if missing, so it is safe to repeat. The
- * client is still bound to one node on its first report by the report binding guard.
+ * its {@code ROLE_NODE_REPORT} membership, each only if missing (and the application's secret
+ * replaced if the device was re-keyed), so it is safe to repeat. The client is still bound to one
+ * node on its first report by the report binding guard. {@link NodeReportClientReconciler} now
+ * does this for every synced device on its own; this action is for doing it at once.
  *
  * <p>Gated twice: the {@code /bff/superadmin/**} path rule and {@code @PreAuthorize}. Off unless
  * {@code node-report.provision.enabled} and {@code casdoor.admin.enabled} are both true; when off
