@@ -273,12 +273,18 @@ casdoor:
 # minted one, admin-bff creates the Casdoor client node-report-<device id> from the secret in
 # the file secret-dir/node-report-<device id> (the generator's node-report-clients Secret, one
 # key per device, mounted here), plus its svc- account in ROLE_NODE_REPORT.
+# A sweep (NodeReportClientReconciler) does the same for every device in that mount every
+# reconcile-interval-ms, so a key-stick device gets its client without the superadmin action,
+# and a re-keyed device has its client's secret replaced. It calls Casdoor only for a device
+# whose secret is new or changed since its last pass.
 # SHIPS DARK: needs this flag AND casdoor.admin.enabled. Off, nodes keep reporting with the
 # shared service token exactly as before.
 node-report:
   provision:
     enabled: "${NODE_REPORT_PROVISION_ENABLED:false}"
     secret-dir: "${NODE_REPORT_SECRET_DIR:/var/run/secrets/node-report}"
+    reconcile-interval-ms: "${NODE_REPORT_RECONCILE_INTERVAL_MS:300000}"
+    reconcile-initial-delay-ms: "${NODE_REPORT_RECONCILE_INITIAL_DELAY_MS:60000}"
 
 # akkoma (Mastodon-API) propagation for announcements with target_akkoma. A
 # published target_akkoma announcement is propagated as a LOCAL-ONLY akkoma server
