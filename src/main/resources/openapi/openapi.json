@@ -798,6 +798,82 @@
         }
       }
     },
+    "/bff/admin/theme-policy/{domain}/{scope}/{subject}" : {
+      "put" : {
+        "tags" : [ "theme-policy-controller" ],
+        "summary" : "Set a domain, role or member rule",
+        "operationId" : "themePolicyPut",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "scope",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "subject",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ThemePolicyRuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "theme-policy-controller" ],
+        "summary" : "Remove a rule",
+        "operationId" : "themePolicyDelete",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "scope",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "subject",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/bff/admin/oidc-providers/{provider}/roles" : {
       "put" : {
         "tags" : [ "oidc-provider-roles-controller" ],
@@ -9110,6 +9186,96 @@
         }
       }
     },
+    "/bff/admin/theme-policy/{domain}" : {
+      "get" : {
+        "tags" : [ "theme-policy-controller" ],
+        "summary" : "Every theme policy rule of a domain",
+        "operationId" : "themePolicyList",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/theme-policy/{domain}/resolve" : {
+      "get" : {
+        "tags" : [ "theme-policy-controller" ],
+        "summary" : "What a member with these roles would see",
+        "operationId" : "themePolicyResolve",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "roles",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "member",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pick",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "platform",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "dark"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/test-reports" : {
       "get" : {
         "tags" : [ "test-reports-controller" ],
@@ -11874,6 +12040,24 @@
             "type" : "string"
           },
           "renderedBy" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ThemePolicyRuleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "allowed" : {
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "forced" : {
+            "type" : "string"
+          },
+          "defaultTheme" : {
             "type" : "string"
           }
         }
