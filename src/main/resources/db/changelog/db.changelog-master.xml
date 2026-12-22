@@ -771,4 +771,5 @@
       search. Additive; appended LAST.
     -->
     <include file="db/changelog/450-account-directory-hidden.xml"/>
+    <include file="db/changelog/460-theme-policy.xml"/>
 </databaseChangeLog>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+  <!--
+    THEME POLICY (hugmesh-generator#1583): which themes a domain, a role or one member may use,
+    and which one is FORCED. One row per (domain, scope, subject): scope 'domain' has subject ''
+    (the domain itself), 'role' names a role, 'member' names an account. 'allowed' is a JSON array
+    of theme ids and NULL means "not restricted at this level"; 'forced' is one theme id the
+    holder cannot change away from; 'default_theme' is what they get before they pick.
+    The precedence is code (ThemePolicyResolver), never data. Additive.
+  -->
+  <changeSet id="460-1-theme-policy" author="hugmesh">
+    <createTable tableName="theme_policy">
+      <column name="domain" type="varchar(255)"><constraints nullable="false"/></column>
+      <column name="scope" type="varchar(8)"><constraints nullable="false"/></column>
+      <column name="subject" type="varchar(255)" defaultValue=""><constraints nullable="false"/></column>
+      <column name="allowed" type="text"/>
+      <column name="forced" type="varchar(64)"/>
+      <column name="default_theme" type="varchar(64)"/>
+      <column name="updated_by" type="varchar(255)"/>
+      <column name="updated_at" type="timestamptz" defaultValueComputed="now()"><constraints nullable="false"/></column>
+    </createTable>
+    <addPrimaryKey tableName="theme_policy" columnNames="domain, scope, subject" constraintName="pk_theme_policy"/>
+    <sql>ALTER TABLE theme_policy ADD CONSTRAINT ck_theme_policy_scope CHECK (scope IN ('domain', 'role', 'member'))</sql>
+  </changeSet>
+</databaseChangeLog>
