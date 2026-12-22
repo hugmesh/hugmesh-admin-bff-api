@@ -2,6 +2,8 @@ package net.hugmesh.adminbff;
 import org.junit.jupiter.api.BeforeEach;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
@@ -121,6 +123,22 @@ class AdminControllerRolesTest {
                 .jsonPath("$.user").isEqualTo("alice");
 
         verify(casdoor).addUserToRole("ROLE_MATRIX", "hugmesh/alice");
+    }
+
+    /** Home and building management: THAT a person may use the app. Which rooms is a Casdoor group. */
+    @ParameterizedTest
+    @ValueSource(strings = {"ROLE_HOME", "ROLE_HOME_MANAGER", "ROLE_HOME_CAMERA", "ROLE_HOME_KIOSK"})
+    void homeRoles_canBeGrantedAndRevoked(String role) {
+        when(casdoor.organization()).thenReturn("hugmesh");
+        when(casdoor.addUserToRole(anyString(), anyString())).thenReturn(Mono.empty());
+        when(casdoor.removeUserFromRole(anyString(), anyString())).thenReturn(Mono.empty());
+        when(revocations.revokeSubject(anyString(), anyString(), anyLong())).thenReturn(Mono.empty());
+        when(usage.record(anyString(), anyList(), anyString())).thenReturn(Mono.empty());
+
+        asAdmin().post().uri("/bff/admin/roles/" + role + "/alice").exchange().expectStatus().isOk();
+        verify(casdoor).addUserToRole(role, "hugmesh/alice");
+        asAdmin().delete().uri("/bff/admin/roles/" + role + "/alice").exchange().expectStatus().isOk();
+        verify(casdoor).removeUserFromRole(role, "hugmesh/alice");
     }
 
     @Test
