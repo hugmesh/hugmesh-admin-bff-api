@@ -8054,6 +8054,77 @@
         }
       }
     },
+    "/bff/internal/theme-policy/resolve" : {
+      "get" : {
+        "tags" : [ "theme-policy-internal-controller" ],
+        "summary" : "What theme a member gets and may pick",
+        "operationId" : "themePolicyInternalResolve",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "roles",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "member",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "name" : "pick",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "name" : "platform",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string",
+            "default" : "dark"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/internal/sessions/{accountId}" : {
       "get" : {
         "tags" : [ "internal-account-controller" ],

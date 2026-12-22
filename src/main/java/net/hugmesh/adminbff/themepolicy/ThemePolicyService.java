@@ -68,6 +68,21 @@ public class ThemePolicyService {
                 ownPick, platformDefault));
     }
 
+    /**
+     * The same answer for a SERVICE caller (user-bff), which has already resolved the member's domain
+     * from their validated JWT and reaches this through the internal-token-guarded route. There is no
+     * admin scope to check; the domain is just the key. A blank domain resolves to no policy at all.
+     */
+    public Mono<Effective> resolveInternal(String domain, List<String> rolesMostPrivilegedFirst, String member,
+                                           String ownPick, String platformDefault) {
+        String d = DomainTheme.normalizeDomain(domain);
+        if (d.isEmpty()) {
+            return Mono.just(resolveFrom(List.of(), rolesMostPrivilegedFirst, member, ownPick, platformDefault));
+        }
+        return repository.findByDomain(d).collectList()
+                .map(all -> resolveFrom(all, rolesMostPrivilegedFirst, member, ownPick, platformDefault));
+    }
+
     static Effective resolveFrom(List<ThemePolicyRule> all, List<String> roles, String member, String ownPick,
                                  String platformDefault) {
         ThemePolicyRule domain = all.stream().filter(r -> ThemePolicyRule.DOMAIN.equals(r.scope())).findFirst().orElse(null);
