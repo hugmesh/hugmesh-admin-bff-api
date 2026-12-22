@@ -798,6 +798,82 @@
         }
       }
     },
+    "/bff/admin/theme-policy/{domain}/{scope}/{subject}" : {
+      "put" : {
+        "tags" : [ "theme-policy-controller" ],
+        "summary" : "Set a domain, role or member rule",
+        "operationId" : "themePolicyPut",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "scope",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "subject",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ThemePolicyRuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "theme-policy-controller" ],
+        "summary" : "Remove a rule",
+        "operationId" : "themePolicyDelete",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "scope",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "subject",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/bff/admin/oidc-providers/{provider}/roles" : {
       "put" : {
         "tags" : [ "oidc-provider-roles-controller" ],
@@ -7978,6 +8054,77 @@
         }
       }
     },
+    "/bff/internal/theme-policy/resolve" : {
+      "get" : {
+        "tags" : [ "theme-policy-internal-controller" ],
+        "summary" : "What theme a member gets and may pick",
+        "operationId" : "themePolicyInternalResolve",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "roles",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "member",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "name" : "pick",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "name" : "platform",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string",
+            "default" : "dark"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/internal/sessions/{accountId}" : {
       "get" : {
         "tags" : [ "internal-account-controller" ],
@@ -9093,6 +9240,96 @@
         "tags" : [ "domain-theme-admin-controller" ],
         "summary" : "List themes",
         "operationId" : "domainThemeAdminList",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/theme-policy/{domain}" : {
+      "get" : {
+        "tags" : [ "theme-policy-controller" ],
+        "summary" : "Every theme policy rule of a domain",
+        "operationId" : "themePolicyList",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/theme-policy/{domain}/resolve" : {
+      "get" : {
+        "tags" : [ "theme-policy-controller" ],
+        "summary" : "What a member with these roles would see",
+        "operationId" : "themePolicyResolve",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "roles",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "member",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pick",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "platform",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "dark"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -10353,6 +10590,25 @@
                   "items" : {
                     "$ref" : "#/components/schemas/DesktopInstallRequest"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/control/lane" : {
+      "get" : {
+        "tags" : [ "control-lane-controller" ],
+        "summary" : "Which lane is running, and which controls it supports",
+        "operationId" : "controlLane",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LaneInfo"
                 }
               }
             }
@@ -11874,6 +12130,24 @@
             "type" : "string"
           },
           "renderedBy" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ThemePolicyRuleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "allowed" : {
+            "uniqueItems" : true,
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "forced" : {
+            "type" : "string"
+          },
+          "defaultTheme" : {
             "type" : "string"
           }
         }
@@ -16604,6 +16878,29 @@
       },
       "ServerSentEventImageBuildEvent" : {
         "type" : "object"
+      },
+      "LaneInfo" : {
+        "type" : "object",
+        "properties" : {
+          "lane" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "runtime" : {
+            "type" : "string"
+          },
+          "controller" : {
+            "type" : "string"
+          },
+          "controls" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
       },
       "BackupArtifact" : {
         "type" : "object",
