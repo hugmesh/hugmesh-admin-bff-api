@@ -1,9 +1,11 @@
 package net.hugmesh.adminbff.directory;
 
+import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.util.Collection;
 
@@ -19,6 +21,7 @@ import java.util.Collection;
 public interface MeshUserDirectoryRepository extends ReactiveCrudRepository<MeshUserRow, String> {
 
     String VISIBLE = "registration_complete = TRUE AND casdoor_username IS NOT NULL AND casdoor_username <> '' "
+            + "AND directory_hidden = FALSE "
             + "AND (LOWER(casdoor_username) LIKE :contains ESCAPE '\\' OR LOWER(COALESCE(localpart, '')) LIKE :contains ESCAPE '\\') ";
     String ORDER = "ORDER BY CASE WHEN LOWER(casdoor_username) LIKE :prefix ESCAPE '\\' "
             + "OR LOWER(COALESCE(localpart, '')) LIKE :prefix ESCAPE '\\' THEN 0 ELSE 1 END, casdoor_username LIMIT :limit";
@@ -59,4 +62,13 @@ public interface MeshUserDirectoryRepository extends ReactiveCrudRepository<Mesh
     /** SUPERADMIN only: every domain. */
     @Query("SELECT id, casdoor_username, localpart, account_issuer, casdoor_sub, provider, handle, roles FROM account WHERE " + LOOKUP + "ORDER BY casdoor_username")
     Flux<MeshUserRow> lookupAll(@Param("names") Collection<String> names);
+
+    /** A member hides from (or returns to) directory search. Returns the rows changed (0 = no such Casdoor subject). */
+    @Modifying
+    @Query("UPDATE account SET directory_hidden = :hidden WHERE casdoor_sub = :sub")
+    Mono<Long> setHidden(@Param("sub") String sub, @Param("hidden") boolean hidden);
+
+    /** Whether that Casdoor subject is hidden; empty when no such account. */
+    @Query("SELECT directory_hidden FROM account WHERE casdoor_sub = :sub")
+    Mono<Boolean> isHidden(@Param("sub") String sub);
 }
