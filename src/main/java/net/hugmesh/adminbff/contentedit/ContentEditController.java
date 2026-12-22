@@ -39,8 +39,6 @@ public class ContentEditController {
         }
     }
 
-    public record ShellOptionsRequest(Boolean publicGreeter, String menuPlacement) {}
-
     public record AttributesRequest(@NotNull Map<String, Object> values) {
 
         public AttributesRequest {
@@ -78,28 +76,6 @@ public class ContentEditController {
     public Mono<Map<String, Object>> putPages(@PathVariable String domain, @Valid @RequestBody PagesRequest body) {
         List<Page> pages = body.pages().stream().map(p -> new Page(p.slug(), p.title(), p.html(), p.audience())).toList();
         return service.proposePages(domain, pages).map(ContentEditController::change);
-    }
-
-    @PreAuthorize("hasRole('SUPERADMIN')")
-    @Operation(summary = "A domain's shell options (public greeter, menu position)", operationId = "domainShellOptionsGet")
-    @GetMapping("/domains/{domain}/shell-options")
-    public Mono<Map<String, Object>> shellOptions(@PathVariable String domain) {
-        return service.shellOptions(domain).map(o -> {
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("domain", domain);
-            out.putAll(o);
-            out.put("menuPlacements", ContentEditService.MENU_PLACEMENTS);
-            out.put("mode", service.mode());
-            return out;
-        });
-    }
-
-    @PreAuthorize("hasRole('SUPERADMIN')")
-    @Operation(summary = "Propose a domain's shell options", operationId = "domainShellOptionsPut")
-    @PutMapping("/domains/{domain}/shell-options")
-    public Mono<Map<String, Object>> putShellOptions(@PathVariable String domain, @RequestBody ShellOptionsRequest body) {
-        return service.proposeShellOptions(domain, Boolean.TRUE.equals(body.publicGreeter()), body.menuPlacement())
-                .map(ContentEditController::change);
     }
 
     @PreAuthorize("hasRole('SUPERADMIN')")

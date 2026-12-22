@@ -133,55 +133,6 @@ public class ContentEditService {
                         + ". Review the diff, then merge to publish.");
     }
 
-    // ---- shell options (the greeter and the menu position) -----------------------------------
-    static final String SHELL_OPTIONS = "assets/shell-options.json";
-    /** Where the shell may put its main menu; the shell's own list (shell-options.service.ts). */
-    public static final List<String> MENU_PLACEMENTS = List.of("top", "left", "right", "bottom");
-
-    /** The domain's shell options as stored; every option at its default when the file is absent. */
-    public Mono<Map<String, Object>> shellOptions(String domain) {
-        requireDomain(domain);
-        return writer.read(pagesAt(domain), SHELL_OPTIONS).map(txt -> optionsFrom(txt.orElse("")));
-    }
-
-    private Map<String, Object> optionsFrom(String text) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("publicGreeter", false);
-        out.put("menuPlacement", "top");
-        try {
-            JsonNode n = mapper.readTree(text);
-            out.put("publicGreeter", n.path("publicGreeter").isBoolean() && n.path("publicGreeter").asBoolean());
-            String p = n.path("menuPlacement").asText("");
-            out.put("menuPlacement", MENU_PLACEMENTS.contains(p) ? p : "top");
-        } catch (Exception ignored) {
-            // an absent or unreadable file is the defaults, as it is for the shell
-        }
-        return out;
-    }
-
-    public Mono<RepoWriter.Result> proposeShellOptions(String domain, boolean publicGreeter, String menuPlacement) {
-        requireDomain(domain);
-        String placement = menuPlacement == null || menuPlacement.isBlank() ? "top" : menuPlacement.trim().toLowerCase();
-        if (!MENU_PLACEMENTS.contains(placement)) {
-            return Mono.error(ApiException.badRequest("the menu position must be one of "
-                    + String.join(", ", MENU_PLACEMENTS)));
-        }
-        Map<String, Object> opts = new LinkedHashMap<>();
-        opts.put("publicGreeter", publicGreeter);
-        opts.put("menuPlacement", placement);
-        String text;
-        try {
-            text = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(opts) + "\n";
-        } catch (Exception e) {
-            return Mono.error(new IllegalStateException(e));
-        }
-        return writer.propose(pagesAt(domain), Map.of(SHELL_OPTIONS, text), List.of(),
-                "Update shell options for " + domain,
-                "Edited from the admin console: public greeter " + (publicGreeter ? "on" : "off")
-                        + ", menu position " + placement + " for " + domain
-                        + ". Review the diff, then merge to publish.");
-    }
-
     // ---- app attributes ------------------------------------------------------------------
     private static String attrPath(String domain, String app) {
         return domain + "/" + app + ".attributes.json";
