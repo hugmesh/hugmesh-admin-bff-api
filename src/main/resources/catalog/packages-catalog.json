@@ -99,7 +99,6 @@
             "atoms": [
               "app-admin/sudo",
               "sys-process/cronie",
-              "app-admin/logrotate",
               "sys-apps/haveged",
               "app-editors/nano",
               "app-misc/screen",
@@ -252,7 +251,6 @@
             "atoms": [
               "app-admin/sudo",
               "sys-process/cronie",
-              "app-admin/logrotate",
               "sys-apps/haveged",
               "app-editors/nano",
               "app-misc/screen",
@@ -426,7 +424,6 @@
             "atoms": [
               "app-admin/sudo",
               "sys-process/cronie",
-              "app-admin/logrotate",
               "sys-apps/haveged",
               "app-editors/nano",
               "app-misc/screen",
@@ -516,7 +513,6 @@
             "atoms": [
               "app-admin/sudo",
               "sys-process/cronie",
-              "app-admin/logrotate",
               "sys-apps/haveged",
               "app-editors/nano",
               "app-misc/screen",
@@ -716,7 +712,6 @@
             "atoms": [
               "app-admin/sudo",
               "sys-process/cronie",
-              "app-admin/logrotate",
               "sys-apps/haveged",
               "app-editors/nano",
               "app-misc/screen",
@@ -914,7 +909,6 @@
             "atoms": [
               "app-admin/sudo",
               "sys-process/cronie",
-              "app-admin/logrotate",
               "sys-apps/haveged",
               "app-editors/nano",
               "app-misc/screen",
@@ -1002,7 +996,6 @@
             "atoms": [
               "app-admin/sudo",
               "sys-process/cronie",
-              "app-admin/logrotate",
               "sys-apps/haveged",
               "app-editors/nano",
               "app-misc/screen",
@@ -1090,7 +1083,6 @@
             "atoms": [
               "app-admin/sudo",
               "sys-process/cronie",
-              "app-admin/logrotate",
               "sys-apps/haveged",
               "app-editors/nano",
               "app-misc/screen",
@@ -1176,7 +1168,6 @@
             "atoms": [
               "app-admin/sudo",
               "sys-process/cronie",
-              "app-admin/logrotate",
               "sys-apps/haveged",
               "app-editors/nano",
               "app-misc/screen",
@@ -1359,7 +1350,6 @@
             "atoms": [
               "app-admin/sudo",
               "sys-process/cronie",
-              "app-admin/logrotate",
               "sys-apps/haveged",
               "app-editors/nano",
               "app-misc/screen",
@@ -1648,7 +1638,6 @@
           "sys-kernel/dracut"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-editors/nano",
           "app-misc/jq",
@@ -1733,7 +1722,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-containers/cni-plugins",
           "app-containers/containerd",
@@ -1808,7 +1796,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-containers/cni-plugins",
           "app-containers/containerd",
@@ -1875,7 +1862,6 @@
           "sys-process/htop"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-editors/nano",
           "app-misc/jq",
@@ -1958,7 +1944,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-containers/cni-plugins",
           "app-containers/containerd",
@@ -2018,7 +2003,6 @@
           "sys-kernel/dracut"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-editors/nano",
           "app-misc/jq",
@@ -2084,7 +2068,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-containers/cni-plugins",
           "app-containers/containerd",
@@ -2166,7 +2149,6 @@
           "sys-kernel/dracut"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-editors/nano",
           "app-misc/jq",
@@ -2256,7 +2238,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-containers/cni-plugins",
           "app-containers/containerd",
@@ -2341,7 +2322,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-containers/cni-plugins",
           "app-containers/containerd",
@@ -2426,7 +2406,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-containers/cni-plugins",
           "app-containers/containerd",
@@ -2508,7 +2487,6 @@
           "sys-kernel/dracut"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-editors/nano",
           "app-misc/jq",
@@ -2596,7 +2574,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-containers/cni-plugins",
           "app-containers/containerd",
@@ -2662,7 +2639,6 @@
           "sys-kernel/dracut"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-editors/nano",
           "app-misc/jq",
@@ -2707,7 +2683,6 @@
           "sys-kernel/dracut"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-editors/nano",
           "app-misc/jq",
@@ -2752,7 +2727,6 @@
           "sys-kernel/dracut"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/sudo",
           "app-editors/nano",
           "app-misc/jq",
@@ -2817,7 +2791,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -2902,7 +2875,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -2987,7 +2959,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -3072,7 +3043,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -3157,7 +3127,6 @@
           "x11-wm/openbox"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -3229,7 +3198,6 @@
           "sys-fs/xfsprogs"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-editors/nano",
@@ -3402,7 +3370,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -3552,7 +3519,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -3674,7 +3640,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -3830,7 +3795,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -4020,7 +3984,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -4181,7 +4144,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -4297,7 +4259,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -4487,7 +4448,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -4648,7 +4608,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -4764,7 +4723,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -4920,7 +4878,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
@@ -5076,7 +5033,6 @@
           "xfce-base/xfce4-session"
         ],
         "essential": [
-          "app-admin/logrotate",
           "app-admin/setools",
           "app-admin/sudo",
           "app-containers/cni-plugins",
