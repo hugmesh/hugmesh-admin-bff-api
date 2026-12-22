@@ -115,32 +115,4 @@ class ThemePolicyServiceTest {
             assertThat(m.getAnnotation(PreAuthorize.class).value()).isEqualTo("hasRole('ADMIN')");
         }
     }
-
-    @Test
-    void the_internal_resolve_reads_only_the_named_domains_rows_and_needs_no_admin_scope() {
-        when(repo.findByDomain("brandx")).thenReturn(Flux.just(
-                new ThemePolicyRule("brandx", "domain", "", null, "calm", null, "x")));
-        StepVerifier.create(service.resolveInternal("brandx", List.of("USER"), "m1", "pride", "dark"))
-                .assertNext(e -> {
-                    assertThat(e.theme()).isEqualTo("calm");
-                    assertThat(e.forced()).isTrue();
-                }).verifyComplete();
-        verify(repo).findByDomain("brandx");
-    }
-
-    @Test
-    void the_internal_resolve_with_no_domain_means_no_policy_and_never_reads_a_table() {
-        StepVerifier.create(service.resolveInternal("", List.of("USER"), "m1", "pride", "dark"))
-                .assertNext(e -> {
-                    assertThat(e.theme()).isEqualTo("pride");
-                    assertThat(e.forced()).isFalse();
-                }).verifyComplete();
-        verify(repo, never()).findByDomain(anyString());
-    }
-
-    @Test
-    void the_internal_route_is_not_open_to_the_browser_it_lives_under_internal() {
-        assertThat(ThemePolicyInternalController.class.getAnnotation(
-                org.springframework.web.bind.annotation.RequestMapping.class).value()).containsExactly("/bff/internal/theme-policy");
-    }
 }

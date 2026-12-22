@@ -91,7 +91,7 @@ public class ThemePolicyController {
                 .map(ThemePolicyController::view);
     }
 
-    static Map<String, Object> view(Effective e) {
+    private static Map<String, Object> view(Effective e) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("theme", e.theme());
         body.put("forced", e.forced());
