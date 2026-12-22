@@ -10360,6 +10360,25 @@
         }
       }
     },
+    "/bff/admin/control/lane" : {
+      "get" : {
+        "tags" : [ "control-lane-controller" ],
+        "summary" : "Which lane is running, and which controls it supports",
+        "operationId" : "controlLane",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LaneInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/cloud-backups/{id}/versions" : {
       "get" : {
         "tags" : [ "backup-admin-controller" ],
@@ -16604,6 +16623,29 @@
       },
       "ServerSentEventImageBuildEvent" : {
         "type" : "object"
+      },
+      "LaneInfo" : {
+        "type" : "object",
+        "properties" : {
+          "lane" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "runtime" : {
+            "type" : "string"
+          },
+          "controller" : {
+            "type" : "string"
+          },
+          "controls" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
       },
       "BackupArtifact" : {
         "type" : "object",
