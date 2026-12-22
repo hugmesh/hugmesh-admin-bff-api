@@ -593,62 +593,6 @@
         }
       }
     },
-    "/bff/internal/directory/visibility" : {
-      "get" : {
-        "tags" : [ "mesh-user-directory-internal-controller" ],
-        "summary" : "Is a member hidden from directory search",
-        "operationId" : "meshUserDirectoryInternalVisibility",
-        "parameters" : [ {
-          "name" : "sub",
-          "in" : "query",
-          "required" : true,
-          "schema" : {
-            "maxLength" : 200,
-            "minLength" : 0,
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Visibility"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put" : {
-        "tags" : [ "mesh-user-directory-internal-controller" ],
-        "summary" : "Hide a member from, or return them to, directory search",
-        "operationId" : "meshUserDirectoryInternalSetVisibility",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/VisibilityRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Visibility"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/admin/tor/nodes/{nodeFp}/upstream" : {
       "put" : {
         "tags" : [ "tor-admin-controller" ],
@@ -11749,28 +11693,6 @@
           "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
-          }
-        }
-      },
-      "VisibilityRequest" : {
-        "required" : [ "sub" ],
-        "type" : "object",
-        "properties" : {
-          "sub" : {
-            "maxLength" : 200,
-            "minLength" : 0,
-            "type" : "string"
-          },
-          "hidden" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "Visibility" : {
-        "type" : "object",
-        "properties" : {
-          "hidden" : {
-            "type" : "boolean"
           }
         }
       },
