@@ -34,4 +34,13 @@ public interface InstanceConfigMapWriter {
 
     /** True when this writer actually talks to a cluster (the runtime seam signal). */
     boolean isReal();
+
+    /**
+     * Whether the domain's ConfigMap currently lists at least one instance. A writer that
+     * cannot tell answers {@code false}, which only skips the orphan cleanup in
+     * {@link GameInstanceReconciler}.
+     */
+    default Mono<Boolean> hasRenderedInstances(String domain) {
+        return Mono.just(false);
+    }
 }

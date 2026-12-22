@@ -8,8 +8,10 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import net.hugmesh.adminbff.lease.LeaderElection;
+import net.hugmesh.commons.security.DomainRegistry;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -95,6 +97,7 @@ public class GameInstanceReconciler {
         }
         return expireDue()
                 .then(renderAllDomains())
+                .then(emptyOrphanedDefault())
                 .onErrorResume(e -> {
                     log.warn("[games-reconciler] tick failed (will retry next tick): {}", e.toString());
                     return Mono.empty();
@@ -126,6 +129,29 @@ public class GameInstanceReconciler {
     private Mono<Void> renderAllDomains() {
         return repo.domainsWithActive()
                 .concatMap(this::renderDomain)
+                .then();
+    }
+
+    /**
+     * Empty the {@code default} ConfigMap once no instance row is left at {@code default}.
+     *
+     * <p>The multi-brand cut-over re-stamp (admin-bff 470, hugmesh-generator#344) moves every
+     * {@code game_instance} row from {@code default} to the brand, so from then on the
+     * instances render into {@code games-instances-<brand>}. {@link #renderAllDomains} only
+     * renders domains that still have ACTIVE rows, so without this the old
+     * {@code games-instances-default} would keep listing the same instances and they would
+     * be rendered twice. Scoped to {@code default} on purpose: it acts only when the
+     * database holds NO row at all in that domain and the ConfigMap still lists entries.
+     */
+    private Mono<Void> emptyOrphanedDefault() {
+        String domain = DomainRegistry.DEFAULT_DOMAIN;
+        return repo.countInDomain(domain)
+                .filter(rows -> rows == 0)
+                .flatMap(rows -> writer.hasRenderedInstances(domain))
+                .filter(Boolean::booleanValue)
+                .flatMap(listed -> writer.writeDomainConfigMap(domain, List.of()))
+                .doOnNext(ok -> log.info("[games-reconciler] emptied the orphaned '{}' ConfigMap"
+                        + " (no instance row is left in that domain): {}", domain, ok))
                 .then();
     }
 

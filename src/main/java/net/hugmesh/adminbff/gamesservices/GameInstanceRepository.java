@@ -99,6 +99,11 @@ public class GameInstanceRepository {
         return repo.domainsInState(GameInstance.STATE_ACTIVE);
     }
 
+    /** How many instance rows a domain holds, in any state. */
+    public Mono<Long> countInDomain(String domain) {
+        return repo.countByDomain(domain);
+    }
+
     /**
      * The expiry working set: ACTIVE instances whose TTL has passed. Instances with no TTL
      * (ending_at NULL) are excluded and never auto-terminate.

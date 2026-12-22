@@ -112,6 +112,26 @@ public class Fabric8InstanceConfigMapWriter implements InstanceConfigMapWriter {
     }
 
     @Override
+    public Mono<Boolean> hasRenderedInstances(String domain) {
+        String cmName = "games-instances-" + sanitize(domain);
+        return Mono.usingWhen(
+                        Mono.fromCallable(clientFactory::get),
+                        client -> Mono.fromCallable(() -> hasEntries(client, cmName)),
+                        client -> Mono.fromRunnable(client::close))
+                .subscribeOn(Schedulers.boundedElastic())
+                .onErrorResume(Exception.class, e -> {
+                    log.warn("[games-reconciler] ConfigMap read for domain '{}' failed (skipped): {}",
+                            domain, e.toString());
+                    return Mono.just(Boolean.FALSE);
+                });
+    }
+
+    private Boolean hasEntries(KubernetesClient client, String cmName) {
+        ConfigMap cm = client.configMaps().inNamespace(namespace).withName(cmName).get();
+        return cm != null && cm.getData() != null && !cm.getData().isEmpty();
+    }
+
+    @Override
     public boolean isReal() {
         return true;
     }

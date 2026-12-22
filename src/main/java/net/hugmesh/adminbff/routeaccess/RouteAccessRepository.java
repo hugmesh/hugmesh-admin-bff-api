@@ -4,9 +4,11 @@ import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.security.PrincipalDomain;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -23,6 +25,9 @@ import java.util.UUID;
  */
 @Repository
 public class RouteAccessRepository {
+
+    /** The stamp hugmesh-gateway reads as "applies to every brand". */
+    static final String SHARED_DOMAIN = DomainRegistry.DEFAULT_DOMAIN;
 
     private final RouteAccessRowRepository repo;
 
@@ -52,6 +57,27 @@ public class RouteAccessRepository {
      *  omits {@code id} (filled from the {@code gen_random_uuid()} column DEFAULT, changelog
      *  200) and {@code RETURNING id} hands back the generated UUID, which we render into the
      *  returned {@link RouteRule} (same field order/values as before). */
+    /**
+     * What a brand admin's route list SHOWS: the brand's own rules plus the shared rules
+     * stamped {@code default}, which hugmesh-gateway applies to EVERY brand
+     * ({@code GatewayRouteAccessService.domainApplies}) and the multi-brand cut-over
+     * re-stamp deliberately leaves at {@code default} (hugmesh-generator#344). Without
+     * them a brand admin would not see rules that govern their own brand's traffic.
+     *
+     * <p>Read-only widening: {@link #delete(String, PrincipalDomain)} stays scoped to the
+     * brand, because a shared rule is every brand's, so only a SUPERADMIN removes one.
+     * {@link #list(PrincipalDomain)} is unchanged, since provisioning code relies on it
+     * returning the brand's own rules only.
+     */
+    public Flux<RouteRule> listVisible(PrincipalDomain scope) {
+        if (scope == null || scope.scoped()) {
+            String domain = scope == null ? PrincipalDomain.NO_DOMAIN : scope.domain();
+            return repo.findByDomainInOrderByGatewayAscUrlPatternAsc(List.of(domain, SHARED_DOMAIN))
+                    .map(RouteAccessRow::toRule);
+        }
+        return list();
+    }
+
     public Mono<RouteRule> add(RouteRule r) {
         String domain = r.domain() == null ? PrincipalDomain.NO_DOMAIN : r.domain();
         LocalDateTime updatedAt = LocalDateTime.now();
