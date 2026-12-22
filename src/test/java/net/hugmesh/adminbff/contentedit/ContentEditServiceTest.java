@@ -101,4 +101,36 @@ class ContentEditServiceTest {
                 .isInstanceOf(ApiException.class).hasMessageContaining("not set up");
         assertThat(s.mode()).isEqualTo("none");
     }
+
+    @Test
+    void shellOptionsDefaultWhenAbsentAndReadBackWhenPresent() {
+        assertThat(svc.shellOptions("blog.example").block())
+                .containsEntry("publicGreeter", false).containsEntry("menuPlacement", "top");
+        mem.files.put("assets/shell-options.json", "{\"publicGreeter\":true,\"menuPlacement\":\"left\"}");
+        assertThat(svc.shellOptions("blog.example").block())
+                .containsEntry("publicGreeter", true).containsEntry("menuPlacement", "left");
+        mem.files.put("assets/shell-options.json", "{\"publicGreeter\":\"true\",\"menuPlacement\":\"sideways\"}");
+        assertThat(svc.shellOptions("blog.example").block())
+                .containsEntry("publicGreeter", false).containsEntry("menuPlacement", "top");
+    }
+
+    @Test
+    void shellOptionsAreProposedAsOneFileInTheDomainsShellCopy() {
+        var r = svc.proposeShellOptions("blog.example", true, "Right").block();
+        assertThat(r.reference()).contains("pr/1");
+        assertThat(mem.lastFiles.keySet()).containsExactly("assets/shell-options.json");
+        assertThat(mem.lastFiles.get("assets/shell-options.json"))
+                .contains("\"publicGreeter\" : true").contains("\"menuPlacement\" : \"right\"");
+        assertThat(mem.lastAt.repo()).isEqualTo("hugmesh/hugmesh-host-shell-blog-example");
+        assertThat(mem.lastAt.localSubdir()).isEqualTo("by-host/blog.example");
+    }
+
+    @Test
+    void anUnknownMenuPositionOrDomainIsRefusedBeforeTheWriter() {
+        assertThatThrownBy(() -> svc.proposeShellOptions("blog.example", false, "sideways").block())
+                .isInstanceOf(ApiException.class).hasMessageContaining("menu position");
+        assertThatThrownBy(() -> svc.proposeShellOptions("Bad Domain", false, "top").block())
+                .isInstanceOf(ApiException.class);
+        assertThat(mem.lastFiles).isNull();
+    }
 }

@@ -1037,6 +1037,74 @@
         }
       }
     },
+    "/bff/admin/domains/{domain}/shell-options" : {
+      "get" : {
+        "tags" : [ "content-edit-controller" ],
+        "summary" : "A domain's shell options (public greeter, menu position)",
+        "operationId" : "domainShellOptionsGet",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "content-edit-controller" ],
+        "summary" : "Propose a domain's shell options",
+        "operationId" : "domainShellOptionsPut",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ShellOptionsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/domains/{domain}/pages" : {
       "get" : {
         "tags" : [ "content-edit-controller" ],
@@ -11871,6 +11939,17 @@
           "state" : {
             "maxLength" : 16,
             "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "ShellOptionsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "publicGreeter" : {
+            "type" : "boolean"
+          },
+          "menuPlacement" : {
             "type" : "string"
           }
         }
