@@ -765,4 +765,10 @@
       the machine key of its first report. Additive; appended LAST.
     -->
     <include file="db/changelog/440-node-report-binding.xml"/>
+
+    <!--
+      450 — account.directory_hidden (hugmesh-generator#1565): a member can hide from directory
+      search. Additive; appended LAST.
+    -->
+    <include file="db/changelog/450-account-directory-hidden.xml"/>
 </databaseChangeLog>

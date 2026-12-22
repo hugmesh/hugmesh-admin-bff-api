@@ -98,6 +98,22 @@ public class MeshUserDirectoryService {
         return withTiers(rows.collectList());
     }
 
+    /** A member's own visibility switch, keyed by their Casdoor subject (never a name the browser sends). */
+    public Mono<Boolean> setHidden(String sub, boolean hidden) {
+        if (sub == null || sub.isBlank()) {
+            return Mono.just(false);
+        }
+        return repo.setHidden(sub, hidden).map(n -> n > 0);
+    }
+
+    /** Whether the member is hidden; false for an unknown subject (nothing to hide). */
+    public Mono<Boolean> isHidden(String sub) {
+        if (sub == null || sub.isBlank()) {
+            return Mono.just(false);
+        }
+        return repo.isHidden(sub).defaultIfEmpty(false);
+    }
+
     private Set<String> issuersOf(PrincipalDomain scope) {
         return domains.trustedIssuers().stream()
                 .filter(i -> scope.domain().equals(domains.domainOf(i)))
