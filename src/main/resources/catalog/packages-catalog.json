@@ -178,6 +178,13 @@
           },
           {
             "atoms": [
+              "www-client/lynx",
+              "www-client/w3m"
+            ],
+            "title": "Text browsers (run in the xterm above; both are STABLE on arm64)"
+          },
+          {
+            "atoms": [
               "media-fonts/dejavu",
               "media-fonts/noto"
             ],
@@ -1700,6 +1707,8 @@
           "media-gfx/feh",
           "sec-policy/selinux-vdagent",
           "sys-auth/polkit",
+          "www-client/lynx",
+          "www-client/w3m",
           "x11-apps/setxkbmap",
           "x11-apps/xrandr",
           "x11-apps/xset",

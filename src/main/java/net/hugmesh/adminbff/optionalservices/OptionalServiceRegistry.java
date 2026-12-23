@@ -150,6 +150,8 @@ public class OptionalServiceRegistry {
             // happens.
             new Entry("character-forge",  "hugmesh-backend",   "/character-forge",
                     "Character Forge (3D)", true),
+            new Entry("home",             "hugmesh-backend",   "/home",
+                    "Home and building management (Home Assistant)", true),
             new Entry("anubis",           "hugmesh-frontend",  null,
                     "Anubis (anti-scraper PoW gate)", true),
             new Entry("coturn",           "hugmesh-backend",   null,

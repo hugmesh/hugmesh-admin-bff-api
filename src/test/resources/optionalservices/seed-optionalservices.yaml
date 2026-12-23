@@ -116,6 +116,18 @@ spec:
 apiVersion: platform.hugmesh.net/v1alpha1
 kind: OptionalService
 metadata:
+  name: home
+  namespace: devops
+  labels: { app.kubernetes.io/part-of: hugmesh.net }
+spec:
+  slug: home
+  enabled: false
+  reason: build-seed (DEFAULT-OFF baseline)
+  requestedBy: generator:_opt_render_optionalservice_cr
+---
+apiVersion: platform.hugmesh.net/v1alpha1
+kind: OptionalService
+metadata:
   name: anubis
   namespace: devops
   labels: { app.kubernetes.io/part-of: hugmesh.net }

@@ -141,6 +141,7 @@ spec:
                     # sibling hugmesh-admin-bff-api checkout and is RED on exactly
                     # those two facts until #106 lands.
                     - character-forge
+                    - home
                     - anubis
                     - coturn
                     # meshbridge — Meshtastic LoRa <-> Matrix bridge. RUNTIME-ONLY
