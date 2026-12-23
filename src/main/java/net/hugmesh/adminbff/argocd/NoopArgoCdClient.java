@@ -28,6 +28,19 @@ public class NoopArgoCdClient implements ArgoCdClient {
     }
 
     @Override
+    public Mono<String> createApplication(String name, String repoUrl, String path,
+                                          String targetRevision, String destNamespace,
+                                          ApplicationOverlay overlay) {
+        if (overlay == null || overlay.isEmpty()) {
+            return createApplication(name, repoUrl, path, targetRevision, destNamespace);
+        }
+        log.info("[argocd] (noop, SHIPS DARK) would create Application '{}' repo={} path={} rev={} ns={} "
+                        + "with resources={} cert={} (no ArgoCD call)", name, repoUrl, path, targetRevision,
+                destNamespace, overlay.hasResources(), overlay.cert() != null);
+        return Mono.just(name);
+    }
+
+    @Override
     public Mono<Boolean> deleteApplication(String name) {
         log.info("[argocd] (noop, SHIPS DARK) would delete Application '{}' (no ArgoCD call)", name);
         return Mono.just(true);

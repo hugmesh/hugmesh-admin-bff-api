@@ -12,7 +12,8 @@ import java.util.List;
 /**
  * The TYPED reading of an {@code app_profile.profile_json} document (the shape
  * {@code schema/app-profile.schema.json} defines) — what {@link AddServiceEffector} resolves a
- * {@link ServiceDeployment#profileRef()} into before it provisions (catalog-ui#3, first slice).
+ * {@link ServiceDeployment#profileRef()} into before it provisions (catalog-ui#3, first and
+ * second slices).
  *
  * <h3>Consumed vs recorded-only</h3>
  * The effector APPLIES the parts it already owns:
@@ -22,12 +23,16 @@ import java.util.List;
  *   <li>{@link #roles()} ({@code roles[]}) — extra {@code ROLE_<UPPER>} grants on every one of
  *       those patterns, beside the derived per-service role;</li>
  *   <li>{@link #mfaRequired()} ({@code exposure.mfaRequired}) — {@code mfa_required} on every rule
- *       the provision writes.</li>
+ *       the provision writes;</li>
+ *   <li>{@link #cpu()} / {@link #memory()} ({@code resources.*}) — the workload's requests (and
+ *       memory limit), patched onto the service's ArgoCD Application;</li>
+ *   <li>{@link #certsRequested()}, {@link #certAltNames()}, {@link #certTtl()} ({@code certs.*})
+ *       — the service's mTLS certificate, requested when {@code app.appstore.certs.enabled} is
+ *       on ({@link ServiceCertIssuer}); recorded only while it is off.</li>
  * </ul>
- * Everything else ({@code resources.cpu/memory}, {@code certs.altNames/ttl},
- * {@code exposure.ports}) is parsed and carried here but NOT consumed: there is no ArgoCD
- * parameter channel or ExternalSecret parameter channel the effector could hand them to yet, so
- * {@link #recordedOnly()} lists them for a log line and nothing else reads them.
+ * {@code exposure.ports} is parsed and carried here but NOT consumed: nothing the effector
+ * creates has a port to set. {@link #notConsumed(boolean)} lists what is set and unused, for a
+ * log line.
  *
  * <h3>Fail closed on a body that does not match the schema</h3>
  * {@code profile_json} is schema-checked on SAVE, but reads are deliberately not validated, so a
@@ -45,7 +50,8 @@ public record ResolvedAppProfile(
         @Nullable String memory,
         List<String> certAltNames,
         @Nullable String certTtl,
-        List<Integer> ports) {
+        List<Integer> ports,
+        boolean certsRequested) {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -53,7 +59,7 @@ public record ResolvedAppProfile(
      *  roles, MFA not required — i.e. exactly the derived rule the effector wrote before profiles
      *  were resolved. */
     public static final ResolvedAppProfile NONE =
-            new ResolvedAppProfile(null, List.of(), List.of(), false, null, null, List.of(), null, List.of());
+            new ResolvedAppProfile(null, List.of(), List.of(), false, null, null, List.of(), null, List.of(), false);
 
     public ResolvedAppProfile {
         routes = List.copyOf(routes);
@@ -93,7 +99,8 @@ public record ResolvedAppProfile(
                 text(resources.path("memory")),
                 strings(certs.path("altNames")),
                 text(certs.path("ttl")),
-                ints(exposure.path("ports")));
+                ints(exposure.path("ports")),
+                certs.isObject());
     }
 
     /** True for the no-profile sentinel. */
@@ -101,21 +108,14 @@ public record ResolvedAppProfile(
         return name == null;
     }
 
-    /** Human-readable list of the parsed-but-NOT-consumed fields that are set, for the effector's
-     *  "recorded only" log line; empty when the profile sets none of them. */
-    public List<String> recordedOnly() {
+    /** Human-readable list of the fields that are set but NOT consumed, for the effector's
+     *  "recorded only" log line; empty when there are none. {@code certsApplied} says whether the
+     *  certificate leg is on: while it is off, a {@code certs} section is recorded only. */
+    public List<String> notConsumed(boolean certsApplied) {
         List<String> out = new ArrayList<>();
-        if (cpu != null) {
-            out.add("resources.cpu=" + cpu);
-        }
-        if (memory != null) {
-            out.add("resources.memory=" + memory);
-        }
-        if (!certAltNames.isEmpty()) {
-            out.add("certs.altNames=" + certAltNames);
-        }
-        if (certTtl != null) {
-            out.add("certs.ttl=" + certTtl);
+        if (!certsApplied && certsRequested) {
+            out.add("certs" + (certAltNames.isEmpty() ? "" : ".altNames=" + certAltNames)
+                    + (certTtl == null ? "" : " ttl=" + certTtl));
         }
         if (!ports.isEmpty()) {
             out.add("exposure.ports=" + ports);

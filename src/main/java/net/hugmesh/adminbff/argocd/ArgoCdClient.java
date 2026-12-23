@@ -42,6 +42,26 @@ public interface ArgoCdClient {
                                    String targetRevision, String destNamespace);
 
     /**
+     * {@link #createApplication(String, String, String, String, String)} with what an app profile
+     * adds: compute quantities patched onto the service's workload and, optionally, a second
+     * source that requests the service's certificate ({@link ApplicationOverlay}). With
+     * {@link ApplicationOverlay#NONE} this is exactly the five-argument call.
+     *
+     * <p>The default implementation REFUSES a non-empty overlay rather than dropping it, so a
+     * client that cannot carry the profile's resources or certificate never provisions the
+     * service without them.
+     */
+    default Mono<String> createApplication(String name, String repoUrl, String path,
+                                           String targetRevision, String destNamespace,
+                                           ApplicationOverlay overlay) {
+        if (overlay == null || overlay.isEmpty()) {
+            return createApplication(name, repoUrl, path, targetRevision, destNamespace);
+        }
+        return Mono.error(new IllegalStateException(getClass().getSimpleName()
+                + " cannot apply an app profile's resources or certificate to Application '" + name + "'"));
+    }
+
+    /**
      * Delete an ArgoCD {@code Application} by name (cascade = the synced resources are
      * garbage-collected by ArgoCD). Idempotent teardown: an already-absent Application is
      * tolerated (a teardown re-run is safe). Returns true when the delete was issued (or the

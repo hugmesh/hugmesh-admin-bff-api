@@ -65,7 +65,15 @@ public class RestArgoCdClient implements ArgoCdClient {
     @Override
     public Mono<String> createApplication(String name, String repoUrl, String path,
                                           String targetRevision, String destNamespace) {
-        Map<String, Object> body = applicationBody(name, repoUrl, path, targetRevision, destNamespace);
+        return createApplication(name, repoUrl, path, targetRevision, destNamespace, ApplicationOverlay.NONE);
+    }
+
+    @Override
+    public Mono<String> createApplication(String name, String repoUrl, String path,
+                                          String targetRevision, String destNamespace,
+                                          ApplicationOverlay overlay) {
+        Map<String, Object> body = applicationBody(name, repoUrl, path, targetRevision, destNamespace,
+                overlay == null ? ApplicationOverlay.NONE : overlay);
         return http.post()
                 .uri(uri -> uri.path("/api/v1/applications").queryParam("upsert", "true").build())
                 .bodyValue(body)
@@ -100,14 +108,22 @@ public class RestArgoCdClient implements ArgoCdClient {
     }
 
     /** The ArgoCD {@code Application} body: source (repo/path/rev) + destination
-     *  (in-cluster, the per-domain namespace) + an automated self-heal+prune syncPolicy. */
-    private Map<String, Object> applicationBody(String name, String repoUrl, String path,
-                                                String targetRevision, String destNamespace) {
+     *  (in-cluster, the per-domain namespace) + an automated self-heal+prune syncPolicy.
+     *  An overlay's resources become a kustomize patch on that source; its certificate request
+     *  makes the body multi-source ({@code spec.sources}): the service's source first, then the
+     *  generator's certificate template with its own patches. Package-private for the tests. */
+    Map<String, Object> applicationBody(String name, String repoUrl, String path,
+                                        String targetRevision, String destNamespace,
+                                        ApplicationOverlay overlay) {
         Map<String, Object> source = new LinkedHashMap<>();
         source.put("repoURL", repoUrl);
         source.put("path", path == null || path.isBlank() ? "." : path);
         source.put("targetRevision", targetRevision == null || targetRevision.isBlank()
                 ? "HEAD" : targetRevision);
+        Map<String, Object> resourcesPatch = overlay.resourcesPatch();
+        if (resourcesPatch != null) {
+            source.put("kustomize", Map.of("patches", java.util.List.of(resourcesPatch)));
+        }
 
         Map<String, Object> destination = new LinkedHashMap<>();
         destination.put("server", "https://kubernetes.default.svc");
@@ -122,7 +138,17 @@ public class RestArgoCdClient implements ArgoCdClient {
 
         Map<String, Object> spec = new LinkedHashMap<>();
         spec.put("project", project);
-        spec.put("source", source);
+        ApplicationOverlay.CertSource cert = overlay.cert();
+        if (cert == null) {
+            spec.put("source", source);
+        } else {
+            Map<String, Object> certSource = new LinkedHashMap<>();
+            certSource.put("repoURL", cert.repoUrl());
+            certSource.put("path", cert.path());
+            certSource.put("targetRevision", cert.targetRevision());
+            certSource.put("kustomize", Map.of("patches", overlay.certPatches()));
+            spec.put("sources", java.util.List.of(source, certSource));
+        }
         spec.put("destination", destination);
         spec.put("syncPolicy", syncPolicy);
 

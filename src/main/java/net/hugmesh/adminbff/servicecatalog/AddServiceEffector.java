@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import net.hugmesh.adminbff.argocd.ApplicationOverlay;
 import net.hugmesh.adminbff.argocd.ArgoCdClient;
 import net.hugmesh.adminbff.routeaccess.RouteAccessService;
 import net.hugmesh.adminbff.routeaccess.RouteRule;
@@ -63,10 +64,22 @@ import java.util.Set;
  *   <li>{@code exposure.mfaRequired} — {@code mfa_required} on EVERY rule the provision writes,
  *       the derived one included (otherwise the derived pattern would be an MFA bypass).</li>
  * </ul>
- * {@code resources.*}, {@code certs.*} and {@code exposure.ports} are parsed but RECORDED ONLY:
- * no ArgoCD parameter channel or ExternalSecret parameter channel exists to hand them to yet, so
- * they are logged as not consumed. A deployment with NO profileRef never touches the profile
- * store and writes exactly the one derived rule (mfa_required=false) it always did.
+ *
+ * <h3>Resources and the certificate (catalog-ui#3, second slice)</h3>
+ * <ul>
+ *   <li>{@code resources.cpu/memory} — patched onto the service's workload through its ArgoCD
+ *       Application ({@link ApplicationOverlay}: CPU and memory requested, memory limited);</li>
+ *   <li>{@code certs.*} — when {@code app.appstore.certs.enabled} is on, a
+ *       {@link ServiceCertIssuer} writes the service's own Vault PKI role, which may issue only
+ *       the service's own names, and the Application gets the generator's certificate template
+ *       as a second source, so ESO keeps the service's TLS Secret. A name the service does not
+ *       own is refused (422) before any effect. While the flag is off (the DEFAULT) the section
+ *       is recorded only, as before.</li>
+ * </ul>
+ * {@code exposure.ports} stays recorded only: nothing the effector creates has a port to set.
+ * A deployment with NO profileRef never touches the profile store, writes exactly the one
+ * derived rule (mfa_required=false) it always did, and its Application is the one-source body
+ * it always was.
  *
  * <h3>Which rules teardown removes: the ones provision recorded</h3>
  * Provision RECORDS every route-access row it writes against the deployment
@@ -143,6 +156,10 @@ public class AddServiceEffector {
     /** Wraps the route-access leg of a provision, so every rule and its record commit together
      *  or not at all. */
     private final TransactionalOperator tx;
+    /** The certificate leg: wired only when {@code app.appstore.certs.enabled=true}. Null keeps
+     *  a profile's {@code certs} recorded only. */
+    @Nullable
+    private final ServiceCertIssuer certs;
 
     @org.springframework.beans.factory.annotation.Autowired
     public AddServiceEffector(ArgoCdClient argoCd,
@@ -152,7 +169,8 @@ public class AddServiceEffector {
                               @Value("${app.appstore.repo-host-allowlist:}") String repoHostAllowlistCsv,
                               @Nullable AppProfileRepository profiles,
                               DeploymentRouteRuleRepository ruleRecords,
-                              TransactionalOperator tx) {
+                              TransactionalOperator tx,
+                              @Nullable ServiceCertIssuer certs) {
         this.argoCd = argoCd;
         this.casdoor = casdoor;
         this.routeAccess = routeAccess;
@@ -161,6 +179,7 @@ public class AddServiceEffector {
         this.profiles = profiles;
         this.ruleRecords = ruleRecords;
         this.tx = tx;
+        this.certs = certs;
     }
 
 
@@ -175,7 +194,7 @@ public class AddServiceEffector {
                               @Nullable KanikoBuildLauncher builder,
                               DeploymentRouteRuleRepository ruleRecords,
                               TransactionalOperator tx) {
-        this(argoCd, casdoor, routeAccess, builder, "", null, ruleRecords, tx);
+        this(argoCd, casdoor, routeAccess, builder, "", null, ruleRecords, tx, null);
     }
 
     /** Test/wiring convenience: no host allowlist, with a profile store. */
@@ -186,7 +205,19 @@ public class AddServiceEffector {
                               @Nullable AppProfileRepository profiles,
                               DeploymentRouteRuleRepository ruleRecords,
                               TransactionalOperator tx) {
-        this(argoCd, casdoor, routeAccess, builder, "", profiles, ruleRecords, tx);
+        this(argoCd, casdoor, routeAccess, builder, "", profiles, ruleRecords, tx, null);
+    }
+
+    /** Test/wiring convenience: no host allowlist, with a profile store and a certificate leg. */
+    public AddServiceEffector(ArgoCdClient argoCd,
+                              @Nullable CasdoorAdminClient casdoor,
+                              RouteAccessService routeAccess,
+                              @Nullable KanikoBuildLauncher builder,
+                              @Nullable AppProfileRepository profiles,
+                              DeploymentRouteRuleRepository ruleRecords,
+                              TransactionalOperator tx,
+                              @Nullable ServiceCertIssuer certs) {
+        this(argoCd, casdoor, routeAccess, builder, "", profiles, ruleRecords, tx, certs);
     }
 
     /** True when the ArgoCD leg would make a real mutation (the effector is enabled). A
@@ -213,11 +244,15 @@ public class AddServiceEffector {
      *       scoped to the deployment's brand — one rule without a profile, the profile's
      *       routes × roles product with one — and record each written rule against the
      *       deployment, replacing the rules an earlier provision of it recorded;</li>
-     *   <li>create the ArgoCD Application that registers the descriptor repo (ships dark
-     *       unless the effector is enabled).</li>
+     *   <li>when the profile asks for a certificate and the certificate leg is on, write the
+     *       service's Vault PKI role;</li>
+     *   <li>create the ArgoCD Application that registers the descriptor repo, with the
+     *       profile's resources patched on and the certificate template as a second source
+     *       (ships dark unless the effector is enabled).</li>
      * </ol>
-     * A {@code profileRef} is resolved BEFORE step 1; an unknown or unresolvable one fails the
-     * whole provision with a 422 and no effect.
+     * A {@code profileRef} is resolved BEFORE step 1, and the certificate's names are checked
+     * there too; an unknown or unresolvable profile, or a name the service does not own, fails
+     * the whole provision with a 422 and no effect.
      */
     public Mono<String> provision(ServiceDeployment deployment, ServiceSource source) {
         if (deployment == null || source == null) {
@@ -261,12 +296,25 @@ public class AddServiceEffector {
         // ArgoCD call is even made.
         return resolveForProvision(deployment)
                 .doOnNext(profile -> logRecordedOnly(deployment, profile))
-                .flatMap(profile -> provisionResolved(deployment, source, identity, appName, profile));
+                .flatMap(profile -> Mono.fromCallable(() -> planCert(identity, profile))
+                        .map(java.util.Optional::of)
+                        .defaultIfEmpty(java.util.Optional.empty())
+                        .flatMap(plan -> provisionResolved(deployment, source, identity, appName,
+                                profile, plan.orElse(null))));
+    }
+
+    /** The certificate this profile asks for, or null (no request, or the leg is off). Throws the
+     *  422 for a name the service does not own, inside the chain, before any effect. */
+    private ServiceCertIssuer.@Nullable CertPlan planCert(PerServiceIdentity identity, ResolvedAppProfile profile) {
+        return certs == null ? null : certs.plan(identity, profile);
     }
 
     private Mono<String> provisionResolved(ServiceDeployment deployment, ServiceSource source,
                                            PerServiceIdentity identity, String appName,
-                                           ResolvedAppProfile profile) {
+                                           ResolvedAppProfile profile,
+                                           ServiceCertIssuer.@Nullable CertPlan certPlan) {
+        ApplicationOverlay overlay = new ApplicationOverlay(profile.cpu(), profile.memory(),
+                certPlan == null ? null : certPlan.source());
         if (source.kind().requiresBuilder()) {
             // DOCKERFILE (or ZIP): builder is non-null here (checked above). Run the full
             // create sequence: role → route rule → Kaniko build → ArgoCD Application.
@@ -276,8 +324,9 @@ public class AddServiceEffector {
             return ensureRole(identity)
                     .then(addRouteRules(deployment, identity, profile))
                     .then(b.build(deployment.domain(), deployment.serviceKey(), source))
+                    .then(ensureCertRole(certPlan))
                     .then(argoCd.createApplication(appName, source.repoUrl(), source.path(),
-                            source.targetRevision(), identity.destNamespace()))
+                            source.targetRevision(), identity.destNamespace(), overlay))
                     .doOnSuccess(name -> log.info(
                             "[appstore-effector] provisioned {} in {} via Kaniko build "
                                     + "(app='{}', role='{}', enabled={})",
@@ -288,8 +337,9 @@ public class AddServiceEffector {
         // SELECT / GIT: pre-built image — no build step, go straight to ArgoCD.
         return ensureRole(identity)
                 .then(addRouteRules(deployment, identity, profile))
+                .then(ensureCertRole(certPlan))
                 .then(argoCd.createApplication(appName, source.repoUrl(), source.path(),
-                        source.targetRevision(), identity.destNamespace()))
+                        source.targetRevision(), identity.destNamespace(), overlay))
                 .doOnSuccess(name -> log.info(
                         "[appstore-effector] provisioned {} in {} (app='{}', role='{}', enabled={})",
                         deployment.serviceKey(), deployment.domain(), name, identity.casdoorRole(),
@@ -299,7 +349,8 @@ public class AddServiceEffector {
     /**
      * TEARDOWN the service for an ENDED {@code deployment} — the reverse of {@link #provision}:
      * delete the ArgoCD Application, remove the route-access rules the deployment's provision
-     * recorded, delete the Casdoor role. Each leg tolerates already-absent (idempotent). This is
+     * recorded, delete the service's certificate role (when the certificate leg is on; an
+     * absent role is fine), delete the Casdoor role. Each leg tolerates already-absent (idempotent). This is
      * the real effect the App-Store expiry loop emits via {@link EnforceActionEmitter} once the
      * effector is enabled. The app_profile store is NOT read: what is removed is what was
      * recorded, whatever the profile says now.
@@ -312,6 +363,7 @@ public class AddServiceEffector {
         String appName = identity.vaultPkiRole();
         return argoCd.deleteApplication(appName)
                 .then(removeRouteRules(deployment, identity))
+                .then(deleteCertRole(identity))
                 .then(deleteRole(identity))
                 .doOnSuccess(v -> log.info(
                         "[appstore-effector] tore down {} in {} (app='{}', role='{}', enabled={})",
@@ -350,11 +402,12 @@ public class AddServiceEffector {
                 .map(p -> ResolvedAppProfile.parse(p.name(), p.profileJson()));
     }
 
-    private static void logRecordedOnly(ServiceDeployment deployment, ResolvedAppProfile profile) {
-        List<String> unconsumed = profile.recordedOnly();
+    private void logRecordedOnly(ServiceDeployment deployment, ResolvedAppProfile profile) {
+        List<String> unconsumed = profile.notConsumed(certs != null);
         if (!unconsumed.isEmpty()) {
-            log.info("[appstore-effector] app_profile '{}' for {} in {}: {} recorded only, NOT yet"
-                    + " consumed (no ArgoCD / ExternalSecret parameter channel exists yet)",
+            log.info("[appstore-effector] app_profile '{}' for {} in {}: {} recorded only, NOT"
+                    + " consumed (exposure.ports has nothing to set; certs need"
+                    + " app.appstore.certs.enabled)",
                     profile.name(), deployment.serviceKey(), deployment.domain(), unconsumed);
         }
     }
@@ -390,6 +443,20 @@ public class AddServiceEffector {
             return Mono.empty();
         }
         return casdoor.createRole(identity.casdoorRole());
+    }
+
+    private Mono<Void> ensureCertRole(ServiceCertIssuer.@Nullable CertPlan plan) {
+        if (plan == null || certs == null) {
+            return Mono.empty();
+        }
+        return certs.ensureRole(plan);
+    }
+
+    private Mono<Void> deleteCertRole(PerServiceIdentity identity) {
+        if (certs == null) {
+            return Mono.empty();
+        }
+        return certs.deleteRole(identity);
     }
 
     private Mono<Void> deleteRole(PerServiceIdentity identity) {
