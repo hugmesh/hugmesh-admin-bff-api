@@ -824,10 +824,23 @@ These surfaces are the unscoped infra control plane. An ADMIN never reaches them
   >   step. The route-access rule set becomes ({`/api/<service>/`} ∪ `exposure.routes`) ×
   >   ({`ROLE_<SERVICE>`} ∪ `roles[]`), de-duplicated, every rule carrying
   >   `exposure.mfaRequired`. An unknown `profileRef`, or a stored body the schema refuses
-  >   (the legacy flat form), fails the provision with a 422 and no effect. `resources.*`,
-  >   `certs.*` and `exposure.ports` are **recorded only**: they are logged as not consumed,
-  >   because no ArgoCD parameter channel or ExternalSecret parameter channel exists yet.
-  >   A deployment with no `profileRef` writes exactly the one derived rule it always did.
+  >   (the legacy flat form), fails the provision with a 422 and no effect.
+  >   A deployment with no `profileRef` writes exactly the one derived rule it always did,
+  >   and its ArgoCD Application is the one-source body it always was.
+  > - **Resources and the certificate (catalog-ui#3, second slice).** `resources.cpu` and
+  >   `resources.memory` become one kustomize patch on the service's ArgoCD Application
+  >   (`spec.source.kustomize.patches`): every `Deployment`'s first container gets
+  >   `requests: {cpu, memory}` and `limits: {memory}`, the platform's own convention (no
+  >   CPU limit). `certs.*` is applied when `app.appstore.certs.enabled` is on (default
+  >   **off**, `APPSTORE_CERTS_ENABLED`): provision writes the service's own Vault PKI role
+  >   `pki_int/roles/appstore-<domain>-<service>`, which may issue only the service's own
+  >   names (`<service>`, `<service>.<ns>`, `<service>.<ns>.svc.cluster.local`, and names
+  >   under the last two), and the Application gets the generator's
+  >   `specs/cluster/manifests/appstore-service-cert` template as a second source, so ESO
+  >   keeps the `kubernetes.io/tls` Secret `<domain>-<service>-tls` in the service's
+  >   namespace. An `altNames` entry outside those names fails the provision with a 422 and
+  >   no effect. Teardown deletes the role. With the flag off, `certs.*` is recorded only
+  >   (logged as not consumed); `exposure.ports` is always recorded only.
   > - **Teardown removes what provision recorded.** Provision records the id of every
   >   route-access row it writes against the deployment (`service_deployment_route_rule`,
   >   changelog `400`), in the same transaction as the row, so a rule never exists without

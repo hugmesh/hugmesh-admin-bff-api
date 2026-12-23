@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.test.context.ActiveProfiles;
 import reactor.core.publisher.Mono;
+import net.hugmesh.adminbff.argocd.ApplicationOverlay;
 import net.hugmesh.adminbff.argocd.ArgoCdClient;
 import net.hugmesh.adminbff.argocd.NoopArgoCdClient;
 import net.hugmesh.adminbff.routeaccess.RouteAccessRepository;
@@ -48,9 +49,17 @@ class AddServiceEffectorTest {
     static final class RecordingArgoCd implements ArgoCdClient {
         final List<String> created = new ArrayList<>();
         final List<String> deleted = new ArrayList<>();
+        /** The overlay of each create, in order ({@link ApplicationOverlay#NONE} for a plain one). */
+        final List<ApplicationOverlay> overlays = new ArrayList<>();
         @Override public Mono<String> createApplication(String name, String repoUrl, String path,
                                                         String targetRevision, String destNamespace) {
+            return createApplication(name, repoUrl, path, targetRevision, destNamespace, ApplicationOverlay.NONE);
+        }
+        @Override public Mono<String> createApplication(String name, String repoUrl, String path,
+                                                        String targetRevision, String destNamespace,
+                                                        ApplicationOverlay overlay) {
             created.add(name + "|" + repoUrl + "|" + destNamespace);
+            overlays.add(overlay);
             return Mono.just(name);
         }
         @Override public Mono<Boolean> deleteApplication(String name) {
@@ -305,6 +314,8 @@ class AddServiceEffectorTest {
 
         assertThat(app).isEqualTo("acme-test-owncast");
         assertThat(argo.created).containsExactly("acme-test-owncast|https://forgejo/acme/owncast|acme-test-be");
+        // and the Application is the plain one-source body: nothing patched, no second source.
+        assertThat(argo.overlays).containsExactly(ApplicationOverlay.NONE);
         // exactly the one rule provision wrote before profiles were resolved: mfa_required=false.
         assertThat(shape(allRules())).containsExactly(
                 "acme.test|" + GW + "|/api/owncast/|ROLE_OWNCAST|null|allow=true|mfa=false");
@@ -316,7 +327,7 @@ class AddServiceEffectorTest {
     }
 
     @Test
-    void profile_routesTimesRoles_allMfaRequired_resourcesAndCertsUnconsumed() {
+    void profile_routesTimesRoles_allMfaRequired_resourcesPatched_certsRecordedWhileLegIsOff() {
         RecordingArgoCd argo = new RecordingArgoCd();
         AppProfileRepository profiles = org.mockito.Mockito.mock(AppProfileRepository.class);
         org.mockito.Mockito.when(profiles.findByName("streaming"))
@@ -337,8 +348,9 @@ class AddServiceEffectorTest {
         List<RouteRule> rules = allRules();
         assertThat(rules).hasSize(6);
         assertThat(shape(rules)).isEqualTo(expected);
-        // resources/certs/ports are recorded only: the ArgoCD call is byte-identical.
+        // resources reach the Application; with no certificate leg wired, certs stay recorded only.
         assertThat(argo.created).containsExactly("acme-test-owncast|https://forgejo/acme/owncast|acme-test-be");
+        assertThat(argo.overlays).containsExactly(new ApplicationOverlay("500m", "512Mi", null));
     }
 
     @Test
@@ -449,5 +461,97 @@ class AddServiceEffectorTest {
 
         assertThat(argo.created).isEmpty();
         assertThat(allRules()).isEmpty();
+    }
+
+    // ── Certificate leg (catalog-ui#3, second slice) ─────────────────────
+
+    /** A recording Vault role writer: what was written, what was deleted. */
+    static final class RecordingCertRoles implements CertRoleWriter {
+        final List<String> written = new ArrayList<>();
+        final List<java.util.Map<String, Object>> parameters = new ArrayList<>();
+        final List<String> deleted = new ArrayList<>();
+        @Override public Mono<Void> writeRole(String mount, String role, java.util.Map<String, Object> p) {
+            written.add(mount + "/" + role);
+            parameters.add(p);
+            return Mono.empty();
+        }
+        @Override public Mono<Void> deleteRole(String mount, String role) {
+            deleted.add(mount + "/" + role);
+            return Mono.empty();
+        }
+    }
+
+    private static final String CERT_PROFILE = "{"
+            + "\"resources\":{\"memory\":\"1Gi\"},"
+            + "\"certs\":{\"altNames\":[\"owncast.acme-test-be.svc.cluster.local\",\"admin.owncast.acme-test-be\"],"
+            + "\"ttl\":\"168h\"}}";
+
+    private AddServiceEffector certEffector(RecordingArgoCd argo, RecordingCertRoles roles, String name, String json) {
+        AppProfileRepository profiles = org.mockito.Mockito.mock(AppProfileRepository.class);
+        org.mockito.Mockito.when(profiles.findByName(name)).thenReturn(Mono.just(profile(name, json)));
+        return new AddServiceEffector(argo, null, routeAccess(), null, profiles, ruleRecords(), tx(),
+                new ServiceCertIssuer(new ServiceCertProperties(), roles));
+    }
+
+    @Test
+    void certsOn_provisionWritesTheServicesOwnRole_andAddsTheTemplateSource_teardownDeletesIt() {
+        RecordingArgoCd argo = new RecordingArgoCd();
+        RecordingCertRoles roles = new RecordingCertRoles();
+        AddServiceEffector effector = certEffector(argo, roles, "tls", CERT_PROFILE);
+
+        effector.provision(deploymentWithProfile("tls"), gitSource()).block();
+
+        assertThat(roles.written).containsExactly("pki_int/appstore-acme-test-owncast");
+        assertThat(roles.parameters.get(0))
+                .containsEntry("allowed_domains", "owncast.acme-test-be.svc.cluster.local,owncast,"
+                        + "owncast.acme-test-be,admin.owncast.acme-test-be")
+                .containsEntry("allow_subdomains", false)
+                .containsEntry("allow_glob_domains", false)
+                .containsEntry("allow_any_name", false)
+                .containsEntry("ttl", "168h");
+        ApplicationOverlay overlay = argo.overlays.get(0);
+        assertThat(overlay.cpu()).isNull();
+        assertThat(overlay.memory()).isEqualTo("1Gi");
+        assertThat(overlay.cert()).isNotNull();
+        assertThat(overlay.cert().issuePath()).isEqualTo("pki_int/issue/appstore-acme-test-owncast");
+        assertThat(overlay.cert().commonName()).isEqualTo("owncast.acme-test-be.svc.cluster.local");
+        assertThat(overlay.cert().altNames()).containsExactly("owncast", "owncast.acme-test-be",
+                "admin.owncast.acme-test-be");
+        assertThat(overlay.cert().secretName()).isEqualTo("acme-test-owncast-tls");
+        assertThat(overlay.cert().ttl()).isEqualTo("168h");
+
+        effector.teardown(deploymentWithProfile("tls")).block();
+        assertThat(roles.deleted).containsExactly("pki_int/appstore-acme-test-owncast");
+        assertThat(allRules()).isEmpty();
+    }
+
+    @Test
+    void certsOn_anAltNameTheServiceDoesNotOwn_failsClosedWith422_beforeAnyEffect() {
+        RecordingArgoCd argo = new RecordingArgoCd();
+        RecordingCertRoles roles = new RecordingCertRoles();
+        // FULL_PROFILE asks for owncast.acme-be.svc.cluster.local, but this deployment's namespace
+        // is acme-test-be: another namespace's name.
+        AddServiceEffector effector = certEffector(argo, roles, "streaming", FULL_PROFILE);
+
+        assertThatThrownBy(() -> effector.provision(deploymentWithProfile("streaming"), gitSource()).block())
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("owncast.acme-be.svc.cluster.local")
+                .extracting(e -> ((ApiException) e).status().value()).isEqualTo(422);
+
+        assertThat(roles.written).isEmpty();
+        assertThat(argo.created).isEmpty();
+        assertThat(allRules()).isEmpty();
+    }
+
+    @Test
+    void certsOn_aProfileWithNoCertsSection_requestsNoCertificate() {
+        RecordingArgoCd argo = new RecordingArgoCd();
+        RecordingCertRoles roles = new RecordingCertRoles();
+        AddServiceEffector effector = certEffector(argo, roles, "small", "{\"resources\":{\"cpu\":\"250m\"}}");
+
+        effector.provision(deploymentWithProfile("small"), gitSource()).block();
+
+        assertThat(roles.written).isEmpty();
+        assertThat(argo.overlays).containsExactly(new ApplicationOverlay("250m", null, null));
     }
 }

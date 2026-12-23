@@ -1049,6 +1049,22 @@ app:
     # (the default) means any well-formed https/git/ssh host with a non-empty host
     # is accepted (the structural scheme/host guard still runs).
     repo-host-allowlist: "${APPSTORE_REPO_HOST_ALLOWLIST:}"
+    # App-profile certificates (service-catalog-ui#3, ServiceCertIssuer). SHIPS DARK — DEFAULT
+    # false: no ServiceCertIssuer bean, a profile's certs section stays recorded only (logged), no
+    # Vault call, no certificate source on any Application. When true, provision writes the
+    # service's own Vault PKI role <pki-mount>/roles/appstore-<domain>-<service> (only the
+    # service's own names) and adds the generator's certificate template as a second ArgoCD
+    # source. The token needs ONLY the generator's appstore-cert-roles policy (write/delete on
+    # <pki-mount>/roles/appstore-*); NEVER in git, empty default, and enabling without it fails
+    # the boot.
+    certs:
+      enabled: "${APPSTORE_CERTS_ENABLED:false}"
+      vault-addr: "${APPSTORE_CERTS_VAULT_ADDR:https://vault.vault.svc.cluster.local:8200}"
+      vault-token: "${APPSTORE_CERTS_VAULT_TOKEN:}"
+      pki-mount: "${APPSTORE_CERTS_PKI_MOUNT:pki_int}"
+      template-repo-url: "${APPSTORE_CERTS_TEMPLATE_REPO_URL:https://github.com/hugmesh/hugmesh-generator.git}"
+      template-path: "${APPSTORE_CERTS_TEMPLATE_PATH:specs/cluster/manifests/appstore-service-cert}"
+      template-revision: "${APPSTORE_CERTS_TEMPLATE_REVISION:main}"
     # Service-Store FEDERATE leg — registers a freshly-scaffolded/deployed service's UI as a
     # federation module against federation-api's SUPERADMIN admin API
     # (/api/federation/admin/modules). SHIPS DARK — DEFAULT false: with the flag off, NO
