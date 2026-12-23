@@ -41,7 +41,7 @@ class ApplicationOverlayTest {
     void none_isTheOneSourceBody_withNoKustomizeKey() {
         Map<String, Object> spec = spec(body(ApplicationOverlay.NONE));
         assertThat(spec).containsKey("source").doesNotContainKey("sources");
-        assertThat((Map<?, ?>) spec.get("source")).doesNotContainKey("kustomize");
+        assertThat(((Map<?, ?>) spec.get("source")).containsKey("kustomize")).isFalse();
         assertThat(ApplicationOverlay.NONE.isEmpty()).isTrue();
         assertThat(ApplicationOverlay.NONE.resourcesPatch()).isNull();
         assertThat(ApplicationOverlay.NONE.certPatches()).isEmpty();
