@@ -69,6 +69,11 @@ spec:
           # element carries the BFF api dir; the bff-db + UI dirs ride the hardcoded
           # apps/38b + 49c until the multi-dir cut-over.
           - { slug: character-forge, path: specs/cluster/manifests/character-forge-bff-api, namespace: hugmesh-backend, installed: "false" }
+          # home — Home and building management MULTI-APP slug (DEFAULT-OFF, admin gate):
+          # BFF db + BFF api + UI remote. Same runtime add/remove model; installed flag
+          # mirrored from the installed-services ConfigMap by
+          # _opt_render_installed_services. Scaffolded "false" (DEFAULT-OFF baseline).
+          - { slug: home, path: specs/cluster/manifests/home-bff-api, namespace: hugmesh-backend, installed: "false" }
           # anubis — PUBLIC PoW shield. ENV-CONDITIONAL default: the generator's
           # _opt_render_installed_services() renders the installed-services
           # ConfigMap anubis flag ON for PROD builds ("all shields up") and OFF for

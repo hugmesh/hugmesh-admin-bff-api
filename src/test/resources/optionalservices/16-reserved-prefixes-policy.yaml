@@ -83,6 +83,7 @@ spec:
         - /data/tube
         - /data/character-studio
         - /data/character-forge
+        - /data/home
         - /data/anubis
         - /data/coturn
         - /data/meshbridge
