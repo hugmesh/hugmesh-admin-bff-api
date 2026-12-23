@@ -103,4 +103,54 @@ class RouteAccessDomainScopeTest {
             assertThat(repo.list(superadmin()).collectList().block()).isEmpty();
         }
     }
+
+    /**
+     * Shared rules stay at 'default' through the multi-brand cut-over (hugmesh-generator#344):
+     * the gateway applies them to every brand, so a brand admin is shown them, but only a
+     * SUPERADMIN removes one.
+     */
+    @Nested
+    class SharedDefaultRules {
+
+        private RouteRule addShared(String gateway) {
+            return repo.add(new RouteRule(null, gateway, "/api/shared/**", "ROLE_USER", null, true,
+                    DomainRegistry.DEFAULT_DOMAIN)).block();
+        }
+
+        @Test
+        void aBrandAdminSeesItsOwnRulesAndTheSharedOnesButNotAnotherBrands() {
+            PrincipalDomain x = admin("https://idp.brandx.example");
+            PrincipalDomain y = admin("https://idp.brandy.example");
+            addFor(x, "brandx-be-gateway");
+            addFor(y, "brandy-be-gateway");
+            addShared("shared-be-gateway");
+
+            assertThat(repo.listVisible(x).collectList().block()).extracting(RouteRule::gateway)
+                    .containsExactlyInAnyOrder("brandx-be-gateway", "shared-be-gateway");
+            assertThat(repo.listVisible(y).collectList().block()).extracting(RouteRule::gateway)
+                    .containsExactlyInAnyOrder("brandy-be-gateway", "shared-be-gateway");
+            assertThat(repo.listVisible(superadmin()).collectList().block()).hasSize(3);
+        }
+
+        @Test
+        void listStillReturnsOnlyTheBrandsOwnRules() {
+            PrincipalDomain x = admin("https://idp.brandx.example");
+            addFor(x, "brandx-be-gateway");
+            addShared("shared-be-gateway");
+
+            assertThat(repo.list(x).collectList().block()).extracting(RouteRule::gateway)
+                    .containsExactly("brandx-be-gateway");
+        }
+
+        @Test
+        void aBrandAdminCannotDeleteASharedRuleButASuperadminCan() {
+            PrincipalDomain x = admin("https://idp.brandx.example");
+            RouteRule shared = addShared("shared-be-gateway");
+
+            assertThat(repo.delete(shared.id(), x).block()).isEqualTo(0L);
+            assertThat(repo.listVisible(x).collectList().block()).extracting(RouteRule::id)
+                    .containsExactly(shared.id());
+            assertThat(repo.delete(shared.id(), superadmin()).block()).isEqualTo(1L);
+        }
+    }
 }

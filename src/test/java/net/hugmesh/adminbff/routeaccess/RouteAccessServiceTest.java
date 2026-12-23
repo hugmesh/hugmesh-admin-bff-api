@@ -58,14 +58,14 @@ class RouteAccessServiceTest {
         PrincipalDomain scope = superadmin();
         when(repo.delete(eq("id-1"), any(PrincipalDomain.class))).thenReturn(Mono.just(1L));
         when(mirror.delete("id-1")).thenReturn(Mono.empty());
-        when(repo.list(any(PrincipalDomain.class))).thenReturn(Flux.empty());
+        when(repo.listVisible(any(PrincipalDomain.class))).thenReturn(Flux.empty());
 
         var rules = svc.remove("id-1", scope).collectList().block();
 
         assertThat(rules).isEmpty();
         verify(repo).delete(eq("id-1"), any(PrincipalDomain.class));
         verify(mirror).delete("id-1");
-        verify(repo).list(any(PrincipalDomain.class));
+        verify(repo).listVisible(any(PrincipalDomain.class));
     }
 
     @Test
@@ -74,7 +74,7 @@ class RouteAccessServiceTest {
         // Cassandra mirror is NOT wiped for that other-brand rule either.
         PrincipalDomain scope = superadmin();
         when(repo.delete(eq("id-x"), any(PrincipalDomain.class))).thenReturn(Mono.just(0L));
-        when(repo.list(any(PrincipalDomain.class))).thenReturn(Flux.empty());
+        when(repo.listVisible(any(PrincipalDomain.class))).thenReturn(Flux.empty());
 
         svc.remove("id-x", scope).collectList().block();
 

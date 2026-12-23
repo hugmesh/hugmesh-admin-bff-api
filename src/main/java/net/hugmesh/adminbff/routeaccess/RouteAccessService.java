@@ -30,6 +30,12 @@ public class RouteAccessService {
         return repo.list(scope);
     }
 
+    /** The route list a caller is shown: its brand's rules plus the shared {@code default}
+     *  rules every brand gets (see {@link RouteAccessRepository#listVisible}). */
+    public Flux<RouteRule> listVisible(PrincipalDomain scope) {
+        return repo.listVisible(scope);
+    }
+
     public Mono<RouteRule> add(RouteRule rule) {
         // Authoritative Postgres write first (the rule already carries the acting
         // principal's domain), THEN best-effort mirror, returning the persisted row.
@@ -47,6 +53,6 @@ public class RouteAccessService {
     public Flux<RouteRule> remove(String id, PrincipalDomain scope) {
         return repo.delete(id, scope)
                 .flatMap(rows -> rows > 0 ? mirror.delete(id).thenReturn(rows) : Mono.just(rows))
-                .thenMany(repo.list(scope));
+                .thenMany(repo.listVisible(scope));
     }
 }

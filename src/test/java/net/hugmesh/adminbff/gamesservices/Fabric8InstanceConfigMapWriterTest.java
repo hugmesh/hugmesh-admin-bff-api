@@ -91,4 +91,44 @@ class Fabric8InstanceConfigMapWriterTest {
         assertThat(writer.isReal()).isTrue();
         verify(mock(KubernetesClient.class), never()).close(); // sanity: constructing doesn't touch a client
     }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static KubernetesClient clientReturning(ConfigMap existing) {
+        KubernetesClient client = mock(KubernetesClient.class);
+        MixedOperation<ConfigMap, ?, Resource<ConfigMap>> configMaps = mock(MixedOperation.class);
+        NonNamespaceOperation<ConfigMap, ?, Resource<ConfigMap>> inNamespace = mock(NonNamespaceOperation.class);
+        Resource<ConfigMap> resource = mock(Resource.class);
+        when(client.configMaps()).thenReturn((MixedOperation) configMaps);
+        when(configMaps.inNamespace("hugmesh-games")).thenReturn((NonNamespaceOperation) inNamespace);
+        when(inNamespace.withName("games-instances-default")).thenReturn(resource);
+        when(resource.get()).thenReturn(existing);
+        return client;
+    }
+
+    @Test
+    void hasRenderedInstances_readsTheDomainsConfigMap() {
+        ConfigMap listed = new ConfigMap();
+        listed.setData(java.util.Map.of("minecraft-server-1", "slug=minecraft"));
+        KubernetesClient client = clientReturning(listed);
+        Fabric8InstanceConfigMapWriter writer = new Fabric8InstanceConfigMapWriter(() -> client, "hugmesh-games");
+        assertThat(writer.hasRenderedInstances("default").block()).isTrue();
+        verify(client, times(1)).close();
+    }
+
+    @Test
+    void hasRenderedInstances_isFalseForAnEmptyOrAbsentConfigMap() {
+        Fabric8InstanceConfigMapWriter absent =
+                new Fabric8InstanceConfigMapWriter(() -> clientReturning(null), "hugmesh-games");
+        assertThat(absent.hasRenderedInstances("default").block()).isFalse();
+        Fabric8InstanceConfigMapWriter empty =
+                new Fabric8InstanceConfigMapWriter(() -> clientReturning(new ConfigMap()), "hugmesh-games");
+        assertThat(empty.hasRenderedInstances("default").block()).isFalse();
+    }
+
+    @Test
+    void hasRenderedInstances_isFalseWhenTheClusterCannotBeRead() {
+        Fabric8InstanceConfigMapWriter writer = new Fabric8InstanceConfigMapWriter(
+                () -> { throw new KubernetesClientException("no cluster"); }, "hugmesh-games");
+        assertThat(writer.hasRenderedInstances("default").block()).isFalse();
+    }
 }

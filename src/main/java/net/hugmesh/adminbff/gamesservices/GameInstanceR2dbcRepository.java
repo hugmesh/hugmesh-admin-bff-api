@@ -78,6 +78,9 @@ public interface GameInstanceR2dbcRepository
     @Query(DOMAINS_IN_STATE)
     Flux<String> domainsInState(String state);
 
+    /** Every instance row in a domain, in any state. */
+    Mono<Long> countByDomain(String domain);
+
     /** ACTIVE instances whose TTL has passed (NULL TTL never expires). */
     String DUE_FOR_EXPIRY =
             "SELECT id, domain, slug, name, state, propagation_state, owner_subject, created_at, "

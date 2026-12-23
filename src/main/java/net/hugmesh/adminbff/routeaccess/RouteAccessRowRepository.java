@@ -30,6 +30,9 @@ public interface RouteAccessRowRepository extends ReactiveCrudRepository<RouteAc
     /** Rules for one brand, gateway-then-url-pattern ordered. */
     Flux<RouteAccessRow> findByDomainOrderByGatewayAscUrlPatternAsc(String domain);
 
+    /** Rules for any of several domains, gateway-then-url-pattern ordered. */
+    Flux<RouteAccessRow> findByDomainInOrderByGatewayAscUrlPatternAsc(java.util.Collection<String> domains);
+
     /** Scoped delete: by id AND domain (returns rows deleted; 0 = absent / out of scope). */
     Mono<Long> deleteByIdAndDomain(UUID id, String domain);
 

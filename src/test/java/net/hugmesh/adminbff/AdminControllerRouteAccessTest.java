@@ -87,7 +87,7 @@ class AdminControllerRouteAccessTest {
 
     @Test
     void getRouteAccess_returnsRulesWithContractFieldNames() {
-        when(routeAccess.list(any(PrincipalDomain.class))).thenReturn(Flux.just(
+        when(routeAccess.listVisible(any(PrincipalDomain.class))).thenReturn(Flux.just(
                 new RouteRule("id-1", "hugmesh-be-gateway", "/api/**", "ROLE_USER", null, true, "default")));
         asAdmin().get().uri("/bff/admin/route-access").exchange()
                 .expectStatus().isOk()
@@ -119,7 +119,7 @@ class AdminControllerRouteAccessTest {
                 org.mockito.ArgumentMatchers.anyString())).thenReturn(Mono.empty());
         RouteRule added = new RouteRule("id-9", "hugmesh-be-gateway", "/api/admin/**", "ROLE_ADMIN", null, true, "default");
         when(routeAccess.add(any())).thenReturn(Mono.just(added));
-        when(routeAccess.list(any(PrincipalDomain.class))).thenReturn(Flux.just(added));
+        when(routeAccess.listVisible(any(PrincipalDomain.class))).thenReturn(Flux.just(added));
         asAdmin().post().uri("/bff/admin/route-access").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("{\"gateway\":\"hugmesh-be-gateway\",\"url_pattern\":\"/api/admin/**\",\"role\":\"ROLE_ADMIN\"}")
                 .exchange().expectStatus().isOk()
@@ -136,7 +136,7 @@ class AdminControllerRouteAccessTest {
                 org.mockito.ArgumentMatchers.anyString())).thenReturn(Mono.empty());
         RouteRule added = new RouteRule("id-w", "hugmesh-fe-gateway", "/widgets/**", "ROLE_USER", null, true, "default");
         when(routeAccess.add(any())).thenReturn(Mono.just(added));
-        when(routeAccess.list(any(PrincipalDomain.class))).thenReturn(Flux.just(added));
+        when(routeAccess.listVisible(any(PrincipalDomain.class))).thenReturn(Flux.just(added));
         // 'widgets' is a NEW dedicated prefix not yet in the reserved set →
         // the rule is still added, but a reservedWarning is returned.
         asAdmin().post().uri("/bff/admin/route-access").contentType(MediaType.APPLICATION_JSON)
@@ -160,7 +160,7 @@ class AdminControllerRouteAccessTest {
                 org.mockito.ArgumentMatchers.anyString())).thenReturn(Mono.empty());
         RouteRule added = new RouteRule("id-cf", "hugmesh-fe-gateway", "/character-forge/**", "ROLE_USER", null, true, "default");
         when(routeAccess.add(any())).thenReturn(Mono.just(added));
-        when(routeAccess.list(any(PrincipalDomain.class))).thenReturn(Flux.just(added));
+        when(routeAccess.listVisible(any(PrincipalDomain.class))).thenReturn(Flux.just(added));
         // RUNTIME proof of the auth-core 2.4.1 pin: 'character-forge' (canonical
         // reserved-prefixes.yaml revision 9, the Character Forge fe-gateway route)
         // is now IN the shared ReservedNames set this warning consults, so seeding
@@ -205,7 +205,7 @@ class AdminControllerRouteAccessTest {
                 org.mockito.ArgumentMatchers.anyString())).thenReturn(Mono.empty());
         RouteRule added = new RouteRule("id-root", "hugmesh-fe-gateway", "/", "PUBLIC", null, true, "default");
         when(routeAccess.add(any())).thenReturn(Mono.just(added));
-        when(routeAccess.list(any(PrincipalDomain.class))).thenReturn(Flux.just(added));
+        when(routeAccess.listVisible(any(PrincipalDomain.class))).thenReturn(Flux.just(added));
         asAdmin().post().uri("/bff/admin/route-access").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("{\"gateway\":\"hugmesh-fe-gateway\",\"url_pattern\":\"/\",\"role\":\"PUBLIC\"}")
                 .exchange().expectStatus().isOk()

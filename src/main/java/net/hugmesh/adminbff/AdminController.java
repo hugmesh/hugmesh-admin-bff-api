@@ -644,7 +644,7 @@ public class AdminController {
     @Operation(summary = "Route access", operationId = "adminRouteAccess")
     @GetMapping("/route-access")
     public Mono<Map<String, Object>> routeAccess(Authentication auth) {
-        return routeAccess.list(scope(auth)).collectList().map(rules -> Map.of("rules", rules));
+        return routeAccess.listVisible(scope(auth)).collectList().map(rules -> Map.of("rules", rules));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -699,7 +699,7 @@ public class AdminController {
     private Mono<ResponseEntity<Map<String, Object>>> buildRouteRuleResponse(
             RouteRule added, PrincipalDomain scope, Authentication auth, String reservedWarning) {
         usage.record(actor(auth), List.of(RoleName.ADMIN.value()), "admin.route").subscribe();
-        return routeAccess.list(scope).collectList()
+        return routeAccess.listVisible(scope).collectList()
                 .map(rules -> {
                     Map<String, Object> out = new LinkedHashMap<>();
                     out.put("rules", rules);

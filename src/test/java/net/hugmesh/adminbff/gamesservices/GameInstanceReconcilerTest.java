@@ -79,6 +79,11 @@ class GameInstanceReconcilerTest {
         final List<String> renderedDomains = new ArrayList<>();
         int totalInstancesRendered = 0;
         boolean failNext = false;
+        /** Domains whose ConfigMap still lists instances, as a live cluster would report. */
+        final java.util.Set<String> listed = new java.util.HashSet<>();
+        @Override public Mono<Boolean> hasRenderedInstances(String domain) {
+            return Mono.just(listed.contains(domain));
+        }
         @Override public Mono<Boolean> writeDomainConfigMap(String domain, List<GameInstance> instances) {
             renderedDomains.add(domain);
             totalInstancesRendered += instances.size();
@@ -152,5 +157,35 @@ class GameInstanceReconcilerTest {
         r.runOnce().block();
 
         assertThat(writer.renderedDomains).containsExactlyInAnyOrder("brandx", "brandy");
+    }
+
+    // ── hugmesh-generator#344: the cut-over re-stamp leaves games-instances-default behind ──
+
+    @Test
+    void afterTheCutOver_theOrphanedDefaultConfigMapIsEmptied() {
+        active("brand-a", "minetest", "w", null);   // the re-stamp moved it from 'default'
+        RecordingWriter writer = new RecordingWriter();
+        writer.listed.add("default");               // the old ConfigMap still lists it
+        newReconciler(new FakeLeader(true), writer).runOnce().block();
+        assertThat(writer.renderedDomains).containsExactly("brand-a", "default");
+        assertThat(writer.totalInstancesRendered).isEqualTo(1);
+    }
+
+    @Test
+    void anEmptyDefaultConfigMapIsNotRewrittenEveryTick() {
+        active("brand-a", "minetest", "w", null);
+        RecordingWriter writer = new RecordingWriter();
+        newReconciler(new FakeLeader(true), writer).runOnce().block();
+        assertThat(writer.renderedDomains).containsExactly("brand-a");
+    }
+
+    @Test
+    void aDefaultConfigMapIsLeftAloneWhileAnyRowRemainsAtDefault() {
+        GameInstance pending = repo.insertPending("default", "xonotic", "p", "owner", null).block();
+        assertThat(pending).isNotNull();
+        RecordingWriter writer = new RecordingWriter();
+        writer.listed.add("default");
+        newReconciler(new FakeLeader(true), writer).runOnce().block();
+        assertThat(writer.renderedDomains).doesNotContain("default");
     }
 }
