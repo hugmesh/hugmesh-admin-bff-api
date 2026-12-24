@@ -174,7 +174,10 @@ public class OptionalServiceRegistry {
             new Entry("edge-ai-analysis", "hugmesh-inference", "/admin/edge-ai-analysis",
                     "Edge AI — analysis API", true),
             new Entry("edge-ai-tts",      "hugmesh-inference", "/admin/edge-ai-tts",
-                    "Edge AI — voice synthesis (TTS)", true)
+                    "Edge AI — voice synthesis (TTS)", true),
+            // Its own host, assistant.<domain>, not a page of the shell.
+            new Entry("assistant",        "hugmesh-frontend",  null,
+                    "AI assistant (chat web app)", true)
     );
 
     /**

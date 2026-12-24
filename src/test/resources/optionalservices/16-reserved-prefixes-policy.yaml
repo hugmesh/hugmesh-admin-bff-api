@@ -90,6 +90,7 @@ spec:
         - /data/edge-ai
         - /data/edge-ai-analysis
         - /data/edge-ai-tts
+        - /data/assistant
   # Health: ArgoCD treats Kyverno ClusterPolicy ready-state via its status; no
   # extra config needed. If Kyverno is not yet installed the ClusterPolicy apply
   # waits for its CRD (wave ordering above guarantees it).
