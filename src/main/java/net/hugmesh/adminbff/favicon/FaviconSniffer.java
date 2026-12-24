@@ -68,7 +68,7 @@ public final class FaviconSniffer {
             throw ApiException.badRequest("the icon file is empty");
         }
         if (b.length > MAX_BYTES) {
-            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "the icon file is too big ("
+            throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "the icon file is too big ("
                     + b.length + " bytes; the limit is " + MAX_BYTES + " bytes, 64 KiB)");
         }
         if (looksLikeMarkup(b)) {

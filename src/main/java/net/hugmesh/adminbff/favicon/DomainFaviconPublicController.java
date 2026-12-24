@@ -1,6 +1,9 @@
 package net.hugmesh.adminbff.favicon;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +41,8 @@ public class DomainFaviconPublicController {
     }
 
     @Operation(summary = "The favicon for the requesting host", operationId = "domainFaviconIco")
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(
+            mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
     @GetMapping("/bff/public/favicon.ico")
     public Mono<ResponseEntity<byte[]>> favicon(ServerHttpRequest request) {
         return service.forHost(host(request)).map(DomainFaviconPublicController::serve);
@@ -45,6 +50,8 @@ public class DomainFaviconPublicController {
 
     @Operation(summary = "The Apple touch icon for the requesting host",
             operationId = "domainFaviconTouchIcon")
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(
+            mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
     @GetMapping("/bff/public/apple-touch-icon.png")
     public Mono<ResponseEntity<byte[]>> touchIcon(ServerHttpRequest request) {
         return service.touchIconForHost(host(request)).map(DomainFaviconPublicController::serve);

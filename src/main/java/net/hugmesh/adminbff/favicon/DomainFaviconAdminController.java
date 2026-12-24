@@ -1,6 +1,9 @@
 package net.hugmesh.adminbff.favicon;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import net.hugmesh.commons.security.DomainRegistry;
@@ -58,6 +61,11 @@ public class DomainFaviconAdminController {
     @PutMapping
     public Mono<FaviconInfo> set(
             @PathVariable @NotBlank @Size(max = 253) String clusterDomain,
+            // Documented as a raw binary upload so a generated client sends the file as it is,
+            // not as base64 JSON. Any Content-Type is accepted; the bytes decide the type.
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                            schema = @Schema(type = "string", format = "binary")))
             @RequestBody byte[] body,
             Authentication auth) {
         return service.set(clusterDomain, body, scope(auth), actor(auth));
@@ -65,6 +73,10 @@ public class DomainFaviconAdminController {
 
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get a domain's own favicon", operationId = "domainFaviconGet")
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(
+            mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
+    @ApiResponse(responseCode = "404",
+            description = "The domain has no icon of its own and uses the platform default")
     @GetMapping
     public Mono<ResponseEntity<byte[]>> get(
             @PathVariable @NotBlank @Size(max = 253) String clusterDomain,

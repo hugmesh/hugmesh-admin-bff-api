@@ -1493,6 +1493,97 @@
         }
       }
     },
+    "/bff/admin/domains/{clusterDomain}/favicon" : {
+      "get" : {
+        "tags" : [ "domain-favicon-admin-controller" ],
+        "summary" : "Get a domain's own favicon",
+        "operationId" : "domainFaviconGet",
+        "parameters" : [ {
+          "name" : "clusterDomain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "maxLength" : 253,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "image/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "The domain has no icon of its own and uses the platform default"
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "domain-favicon-admin-controller" ],
+        "summary" : "Set a domain's favicon",
+        "operationId" : "domainFaviconSet",
+        "parameters" : [ {
+          "name" : "clusterDomain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "maxLength" : 253,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/octet-stream" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "binary"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FaviconInfo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "domain-favicon-admin-controller" ],
+        "summary" : "Remove a domain's favicon",
+        "operationId" : "domainFaviconClear",
+        "parameters" : [ {
+          "name" : "clusterDomain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "maxLength" : 253,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/bff/admin/domain-capabilities/{domain}/{capability}" : {
       "put" : {
         "tags" : [ "domain-capability-admin-controller" ],
@@ -3298,7 +3389,7 @@
     },
     "/bff/login" : {
       "post" : {
-        "tags" : [ "auth-controller" ],
+         "tags" : [ "auth-controller" ],
         "summary" : "Login",
         "operationId" : "authLogin",
         "requestBody" : {
@@ -8050,6 +8141,46 @@
         }
       }
     },
+    "/bff/public/favicon.ico" : {
+      "get" : {
+        "tags" : [ "domain-favicon-public-controller" ],
+        "summary" : "The favicon for the requesting host",
+        "operationId" : "domainFaviconIco",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "image/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/public/apple-touch-icon.png" : {
+      "get" : {
+        "tags" : [ "domain-favicon-public-controller" ],
+        "summary" : "The Apple touch icon for the requesting host",
+        "operationId" : "domainFaviconTouchIcon",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "image/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/public/appeal-contact" : {
       "get" : {
         "tags" : [ "appeal-contact-controller" ],
@@ -12677,6 +12808,32 @@
             "type" : "string"
           },
           "headscaleUrl" : {
+            "type" : "string"
+          }
+        }
+      },
+      "FaviconInfo" : {
+        "type" : "object",
+        "properties" : {
+          "clusterDomain" : {
+            "type" : "string"
+          },
+          "contentType" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bytes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "etag" : {
             "type" : "string"
           }
         }
@@ -17474,3 +17631,4 @@
     }
   }
 }
+
