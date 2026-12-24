@@ -125,10 +125,11 @@ class AdminControllerRolesTest {
         verify(casdoor).addUserToRole("ROLE_MATRIX", "hugmesh/alice");
     }
 
-    /** Home and building management: THAT a person may use the app. Which rooms is a Casdoor group. */
+    /** The home roles say THAT a person may use the app; which rooms is a Casdoor group. */
     @ParameterizedTest
-    @ValueSource(strings = {"ROLE_HOME", "ROLE_HOME_MANAGER", "ROLE_HOME_CAMERA", "ROLE_HOME_KIOSK"})
-    void homeRoles_canBeGrantedAndRevoked(String role) {
+    @ValueSource(strings = {"ROLE_HOME", "ROLE_HOME_MANAGER", "ROLE_HOME_CAMERA", "ROLE_HOME_KIOSK",
+            "ROLE_TUBE", "ROLE_OWNCAST"})
+    void appRoles_canBeGrantedAndRevoked(String role) {
         when(casdoor.organization()).thenReturn("hugmesh");
         when(casdoor.addUserToRole(anyString(), anyString())).thenReturn(Mono.empty());
         when(casdoor.removeUserFromRole(anyString(), anyString())).thenReturn(Mono.empty());
