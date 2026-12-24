@@ -775,4 +775,7 @@
     <!-- 470: multi-brand cut-over re-stamp (hugmesh-generator#344). Inert until exactly one
          brand is configured; see its header. -->
     <include file="db/changelog/470-restamp-default-domain.xml"/>
+    <!-- 480: per-domain favicon columns on domain_registry (hugmesh-generator#1587). Additive;
+         appended LAST. -->
+    <include file="db/changelog/480-domain-registry-favicon.xml"/>
 </databaseChangeLog>

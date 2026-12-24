@@ -100,6 +100,13 @@ public class NativeHintsConfig {
             hints.resources()
                     .registerPattern("META-INF/resources/webjars/swagger-ui/*")
                     .registerPattern("META-INF/resources/webjars/swagger-ui/**");
+
+            // The platform default favicons (hugmesh-generator#1587), read from the classpath
+            // by DefaultFavicons. Without this a native binary would fail its first favicon
+            // request instead of serving Mochi.
+            hints.resources()
+                    .registerPattern("favicon/favicon.ico")
+                    .registerPattern("favicon/apple-touch-icon.png");
         }
 
         private static MemberCategory[] dtoCategories() {
