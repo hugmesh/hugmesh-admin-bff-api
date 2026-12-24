@@ -190,7 +190,7 @@ data:
       { "slug": "tube",    "displayName": "LocalTube (YouTube archive)", "namespace": "hugmesh-tube", "mountAt": "/tube" },
       { "slug": "character-studio", "displayName": "Character Studio (VN)", "namespace": "hugmesh-frontend", "mountAt": "/character-studio" },
       { "slug": "character-forge", "displayName": "Character Forge (3D)", "namespace": "hugmesh-backend", "mountAt": "/character-forge" },
-      { "slug": "home", "displayName": "Home and building management (Home Assistant)", "namespace": "hugmesh-backend", "mountAt": "/home" },
+      { "slug": "home", "displayName": "Home and building management (Home Assistant)", "namespace": "hugmesh-backend", "mountAt": "/building" },
       { "slug": "workloadConsole", "displayName": "Workload Console", "namespace": "hugmesh-backend", "mountAt": "/admin/workloads", "hidden": true },
       { "slug": "anubis",  "displayName": "Anubis (anti-scraper PoW gate)", "namespace": "hugmesh-frontend", "mountAt": null },
       { "slug": "coturn",  "displayName": "coturn (TURN/STUN server)", "namespace": "hugmesh-backend", "mountAt": null, "dependsOn": "tuwunel" },
