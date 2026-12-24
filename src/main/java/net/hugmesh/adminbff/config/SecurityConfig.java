@@ -332,10 +332,6 @@ public class SecurityConfig {
         // {domain} as an explicit path segment (never a body field) and are therefore
         // deliberately NOT per-row DOMAIN-scoped on the superadmin side.
         ex.pathMatchers("/bff/superadmin/**").hasRole("SUPERADMIN");
-        // Room access for home and building management: the home BFF passes on the person's own
-        // token. A building manager reaches this and nothing else here; HomeAccessService checks
-        // which buildings are theirs.
-        ex.pathMatchers("/bff/home-access/**").hasAnyRole("HOME_MANAGER", "ADMIN", "SUPERADMIN");
         // Games app-store per-domain instance surface. Coarse gate = any of the three
         // games-services roles (the per-method @PreAuthorize on each endpoint is the real
         // gate: create needs GAMES_SERVICES_ADMIN; run/stop also accepts
