@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+  <!--
+    domain_registry.favicon (hugmesh-generator#1587, phase 1): each domain may store its own
+    browser tab icon. NULL means the platform default (Mochi), so nothing changes for a domain
+    until its admin uploads one.
+
+    favicon            the file as uploaded, at most 64 KiB (the CHECK is the backstop; the
+                       service refuses a bigger file with a 413 first).
+    favicon_type       the type READ FROM THE BYTES (image/png, image/x-icon, image/gif,
+                       image/webp). The uploader's declared type is never stored.
+    favicon_etag       a hash of the bytes, what GET /bff/public/favicon.ico answers with.
+    favicon_updated_at / favicon_updated_by
+                       when and by whom. Kept apart from updated_at so a new icon does not look
+                       like a registry change to anything that reads that column.
+
+    The five are set together or cleared together (ck_domain_registry_favicon_all_or_none).
+    None of them is on the signed export, so the export's canonical bytes do not change.
+
+    GRANT: none needed; the table-level grants from 012/190 cover added columns.
+  -->
+  <changeSet id="480-1-domain-registry-favicon" author="hugmesh">
+    <comment>domain_registry favicon columns (hugmesh-generator#1587). NULL = platform default.</comment>
+    <addColumn tableName="domain_registry">
+      <column name="favicon" type="bytea"/>
+      <column name="favicon_type" type="varchar(32)"/>
+      <column name="favicon_etag" type="varchar(64)"/>
+      <column name="favicon_updated_at" type="timestamptz"/>
+      <column name="favicon_updated_by" type="varchar(255)"/>
+    </addColumn>
+    <sql>ALTER TABLE domain_registry ADD CONSTRAINT ck_domain_registry_favicon_size
+         CHECK (favicon IS NULL OR octet_length(favicon) BETWEEN 1 AND 65536)</sql>
+    <sql>ALTER TABLE domain_registry ADD CONSTRAINT ck_domain_registry_favicon_type
+         CHECK (favicon_type IS NULL
+                OR favicon_type IN ('image/png', 'image/x-icon', 'image/gif', 'image/webp'))</sql>
+    <sql>ALTER TABLE domain_registry ADD CONSTRAINT ck_domain_registry_favicon_all_or_none
+         CHECK ((favicon IS NULL AND favicon_type IS NULL AND favicon_etag IS NULL)
+                OR (favicon IS NOT NULL AND favicon_type IS NOT NULL AND favicon_etag IS NOT NULL))</sql>
+    <rollback>
+      <sql>ALTER TABLE domain_registry DROP CONSTRAINT IF EXISTS ck_domain_registry_favicon_all_or_none</sql>
+      <sql>ALTER TABLE domain_registry DROP CONSTRAINT IF EXISTS ck_domain_registry_favicon_type</sql>
+      <sql>ALTER TABLE domain_registry DROP CONSTRAINT IF EXISTS ck_domain_registry_favicon_size</sql>
+      <dropColumn tableName="domain_registry" columnName="favicon_updated_by"/>
+      <dropColumn tableName="domain_registry" columnName="favicon_updated_at"/>
+      <dropColumn tableName="domain_registry" columnName="favicon_etag"/>
+      <dropColumn tableName="domain_registry" columnName="favicon_type"/>
+      <dropColumn tableName="domain_registry" columnName="favicon"/>
+    </rollback>
+  </changeSet>
+</databaseChangeLog>
