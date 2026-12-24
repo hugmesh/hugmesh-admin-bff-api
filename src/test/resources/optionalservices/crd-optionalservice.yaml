@@ -152,7 +152,6 @@ spec:
                     - edge-ai
                     - edge-ai-analysis
                     - edge-ai-tts
-                    - assistant
                   x-kubernetes-validations:
                     - rule: self == oldSelf
                       message: spec.slug is immutable
