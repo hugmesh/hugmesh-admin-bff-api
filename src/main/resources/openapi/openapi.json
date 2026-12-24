@@ -3389,7 +3389,7 @@
     },
     "/bff/login" : {
       "post" : {
-         "tags" : [ "auth-controller" ],
+        "tags" : [ "auth-controller" ],
         "summary" : "Login",
         "operationId" : "authLogin",
         "requestBody" : {
@@ -17631,4 +17631,3 @@
     }
   }
 }
-
