@@ -75,8 +75,6 @@ public class DomainFaviconAdminController {
     @Operation(summary = "Get a domain's own favicon", operationId = "domainFaviconGet")
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(
             mediaType = "image/*", schema = @Schema(type = "string", format = "binary")))
-    @ApiResponse(responseCode = "404",
-            description = "The domain has no icon of its own and uses the platform default")
     @GetMapping
     public Mono<ResponseEntity<byte[]>> get(
             @PathVariable @NotBlank @Size(max = 253) String clusterDomain,

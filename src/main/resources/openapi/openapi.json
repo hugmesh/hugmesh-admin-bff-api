@@ -1519,9 +1519,6 @@
                 }
               }
             }
-          },
-          "404" : {
-            "description" : "The domain has no icon of its own and uses the platform default"
           }
         }
       },
