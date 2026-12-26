@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets;
 import net.hugmesh.commons.web.ApiException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 class GitHubPrWriterExplainTest {
@@ -36,7 +35,7 @@ class GitHubPrWriterExplainTest {
     void the_token_statuses_are_a_424_with_a_reason_never_a_502_or_the_admins_own_401_or_403() {
         for (int code : new int[] {401, 403, 404}) {
             ApiException e = api(GitHubPrWriter.explain("Org/repo", status(code)));
-            assertThat(e.status()).as("HTTP " + code).isEqualTo(HttpStatus.FAILED_DEPENDENCY);
+            assertThat(e.status().value()).as("HTTP " + code).isEqualTo(424);
             assertThat(e.getMessage()).contains("HTTP " + code, "Org/repo");
         }
     }

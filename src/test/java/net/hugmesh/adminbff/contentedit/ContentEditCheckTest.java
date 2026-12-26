@@ -181,7 +181,7 @@ class ContentEditCheckTest {
         GitHubPrWriter w = new GitHubPrWriter(c, m);
         assertThatThrownBy(() -> w.read(new RepoWriter.Location("o/a", "src/", ""), "x").block())
                 .isInstanceOfSatisfying(ApiException.class,
-                        e -> assertThat(e.status()).isEqualTo(HttpStatus.FAILED_DEPENDENCY))
+                        e -> assertThat(e.status().value()).isEqualTo(424))
                 .hasMessageContainingAll("HTTP 403", "o/a");
         assertThat(calls).allMatch(x -> x.startsWith(HttpMethod.GET.name()));
     }
