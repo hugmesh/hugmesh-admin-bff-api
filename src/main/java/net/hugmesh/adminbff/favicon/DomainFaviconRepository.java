@@ -88,6 +88,27 @@ public class DomainFaviconRepository {
                 .fetch().rowsUpdated();
     }
 
+    /**
+     * Store {@code icon} only when the domain's icon has NEVER been set or removed
+     * ({@code favicon_updated_at IS NULL}): the build's seed (#1587) lands once, and an icon an
+     * admin set or removed afterwards is never overwritten. The test and the write are one
+     * statement, so two replicas cannot both apply it.
+     *
+     * @return rows updated: 1, or 0 when the domain is unknown or its icon was already touched
+     */
+    Mono<Long> storeIfNeverSet(String clusterDomain, DomainFavicon icon, String actor) {
+        return db.sql("UPDATE domain_registry SET favicon = :b, favicon_type = :t, "
+                        + "favicon_etag = :e, favicon_updated_at = now(), "
+                        + "favicon_updated_by = :by WHERE lower(cluster_domain) = :d "
+                        + "AND favicon_updated_at IS NULL")
+                .bind("b", ByteBuffer.wrap(icon.bytes()))
+                .bind("t", icon.contentType())
+                .bind("e", icon.etag())
+                .bind("by", actor)
+                .bind("d", clusterDomain)
+                .fetch().rowsUpdated();
+    }
+
     /** @return rows updated: 1, or 0 when the domain is gone */
     Mono<Long> clear(String clusterDomain, String actor) {
         return db.sql("UPDATE domain_registry SET favicon = NULL, favicon_type = NULL, "

@@ -3,10 +3,13 @@ package net.hugmesh.adminbff.domainregistry;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+
+import java.util.List;
 import net.hugmesh.adminbff.notification.SystemAccountProvisioner;
 import net.hugmesh.adminbff.web.dto.CreateDomainRequest;
 import net.hugmesh.adminbff.web.dto.UpdateDomainRequest;
@@ -40,11 +43,33 @@ public class DomainRegistryService {
     @Nullable
     private final SystemAccountProvisioner systemAccount;
 
+    /**
+     * What else runs once a new domain row exists (today: the build's tab-icon seed,
+     * hugmesh-generator#1587). Best-effort, like the {@code @system} provisioning.
+     */
+    private final List<DomainCreateHook> createHooks;
+
     @Autowired
     public DomainRegistryService(DomainRegistryRepository repo,
-                                 @Nullable SystemAccountProvisioner systemAccount) {
+                                 @Nullable SystemAccountProvisioner systemAccount,
+                                 ObjectProvider<DomainCreateHook> createHooks) {
+        this(repo, systemAccount, createHooks == null ? List.<DomainCreateHook>of()
+                : createHooks.orderedStream().toList());
+    }
+
+    /** With explicit create hooks (tests, and a Spring-less wiring). */
+    public DomainRegistryService(DomainRegistryRepository repo,
+                                 @Nullable SystemAccountProvisioner systemAccount,
+                                 List<DomainCreateHook> createHooks) {
         this.repo = repo;
         this.systemAccount = systemAccount;
+        this.createHooks = createHooks == null ? List.of() : List.copyOf(createHooks);
+    }
+
+    /** No create hooks — the wiring the existing tests use. */
+    public DomainRegistryService(DomainRegistryRepository repo,
+                                 @Nullable SystemAccountProvisioner systemAccount) {
+        this(repo, systemAccount, List.<DomainCreateHook>of());
     }
 
     /** Back-compat constructor (no @system provisioning) — used by the focused unit test
@@ -166,6 +191,8 @@ public class DomainRegistryService {
                         saved.clusterDomain(), saved.brand(), createdBySubject, saved.id()))
                 // DOMAIN-CREATE HOOK: provision the per-domain @system notification sender.
                 .flatMap(saved -> provisionSystemAccount(saved.clusterDomain()).thenReturn(saved))
+                // DOMAIN-CREATE HOOKS: e.g. the build's tab icon for this name (#1587).
+                .flatMap(saved -> runCreateHooks(saved.clusterDomain()).thenReturn(saved))
                 // Race backstop: a concurrent insert trips one of the two UNIQUE constraints.
                 // The SLUG one is matched by constraint name rather than by re-reading, because
                 // the winning row carries a DIFFERENT cluster_domain — a cluster_domain re-check
@@ -363,6 +390,18 @@ public class DomainRegistryService {
      * domain row is never lost (a SUPERADMIN can re-provision via the system-account
      * endpoint).
      */
+    private Mono<Void> runCreateHooks(String clusterDomain) {
+        return Flux.fromIterable(createHooks)
+                .concatMap(h -> Mono.defer(() -> h.onCreated(clusterDomain))
+                        .onErrorResume(e -> {
+                            log.warn("[domain-registry] best-effort create hook {} for '{}' "
+                                    + "failed (domain row kept): {}",
+                                    h.getClass().getSimpleName(), clusterDomain, e.toString());
+                            return Mono.empty();
+                        }))
+                .then();
+    }
+
     private Mono<Void> provisionSystemAccount(String clusterDomain) {
         if (systemAccount == null) return Mono.empty();
         return systemAccount.provision(clusterDomain)
