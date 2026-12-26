@@ -63,13 +63,22 @@ class HomeAccessService {
                 .flatMap(account -> account.disabled()
                         ? Mono.error(ApiException.conflict("This account is disabled."))
                         : casdoor.ensureGroup(target)
-                                .then(Mono.defer(() -> casdoor.setMembership(username, target, true))));
+                                .then(Mono.defer(() -> casdoor.setMembership(username, target, true)))
+                                // a removal that emptied the group may have deleted it in between
+                                .then(Mono.defer(() -> casdoor.ensureGroup(target))));
     }
 
+    /**
+     * Takes the group off the account, then deletes the group if nobody is left in it. The removal
+     * is what was asked for: when only the clean-up fails (Casdoor's warning is logged), the call
+     * still succeeds, and the next removal from that group tries the clean-up again.
+     */
     Mono<Void> remove(Authentication caller, HomeGroup target, String username) {
         return requireMayChange(caller, target)
                 .then(Mono.defer(() -> existing(username)))
-                .flatMap(account -> casdoor.setMembership(username, target, false));
+                .flatMap(account -> casdoor.setMembership(username, target, false)
+                        .then(Mono.defer(() -> casdoor.removeIfEmpty(target)
+                                .onErrorResume(ApiException.class, e -> Mono.empty()))));
     }
 
     /** For the people search: an admin, or a manager who looks after at least one building. */
