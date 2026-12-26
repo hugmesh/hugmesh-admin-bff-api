@@ -11,8 +11,10 @@ import java.nio.file.Path;
 /**
  * Wires the {@link RepoWriter} behind the web editors for public pages and app settings.
  * {@code app.contentedit.mode}: {@code none} (DEFAULT: ships dark, writes say so),
- * {@code pull-request} (GitHub; the token comes from a Kubernetes secret via the environment,
- * never from git) or {@code local-folder} (the Docker lane's by-Host folder).
+ * {@code pull-request} (GitHub; the token comes from a Kubernetes secret via the environment, or
+ * from the file named by {@code app.contentedit.github.token-file}, never from git) or
+ * {@code local-folder} (the Docker lane's by-Host folder). {@code ContentEditCheck} says whether
+ * the token can reach both repositories (generator #1609).
  *
  * <p>Transport note: the GitHub API is a public service, so its client is NOT the cluster-CA-only
  * mTLS client the in-cluster calls use; a deployment that enables {@code pull-request} must allow
@@ -27,16 +29,31 @@ public class ContentEditConfig {
         return new NoopRepoWriter();
     }
 
+    /**
+     * The GitHub client and where its token came from (generator #1609): the
+     * {@code app.contentedit.github.token} value (the cluster Secret) or the file named by
+     * {@code app.contentedit.github.token-file} (the Docker lane's compose secret). Defined in
+     * every mode so the token check can always say what is set; no request is ever sent outside
+     * {@code pull-request} mode.
+     */
+    @Bean
+    GitHubContentAccess gitHubContentAccess(
+            @Value("${app.contentedit.github.base-url:https://api.github.com}") String baseUrl,
+            @Value("${app.contentedit.github.token:}") String token,
+            @Value("${app.contentedit.github.token-file:}") String tokenFile) {
+        return new GitHubContentAccess(baseUrl, GitHubToken.resolve(token, tokenFile));
+    }
+
+    /**
+     * {@code pull-request} mode. With no usable token the admin service still starts: a build can
+     * turn the editors on before the operator has put the token in place, and every edit then
+     * says what is missing (it used to refuse to start, which took the whole admin console down).
+     */
     @Bean
     @ConditionalOnProperty(name = "app.contentedit.mode", havingValue = "pull-request")
-    RepoWriter gitHubPrWriter(
-            @Value("${app.contentedit.github.base-url:https://api.github.com}") String baseUrl,
-            @Value("${app.contentedit.github.token:}") String token, ObjectMapper mapper) {
-        if (token == null || token.isBlank()) {
-            throw new IllegalStateException(
-                    "app.contentedit.mode=pull-request needs app.contentedit.github.token (a repo-scoped token from a secret)");
-        }
-        return new GitHubPrWriter(GitHubPrWriter.client(baseUrl, token), mapper);
+    RepoWriter gitHubPrWriter(GitHubContentAccess access, ObjectMapper mapper) {
+        return access.client().<RepoWriter>map(c -> new GitHubPrWriter(c, mapper))
+                .orElseGet(() -> new MissingTokenRepoWriter(access.tokenProblem()));
     }
 
     @Bean
