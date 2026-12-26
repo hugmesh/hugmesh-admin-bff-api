@@ -128,4 +128,77 @@ class AkkomaFederationAdapterTest {
         var o = new AkkomaFederationAdapter(new Fake().client(), false).setEnforcing(true).block();
         assertEquals("failed", o.status());
     }
+
+    private static List<String> entriesOf(com.fasterxml.jackson.databind.node.ArrayNode simple, String kind) {
+        List<String> out = new java.util.ArrayList<>();
+        for (JsonNode t : simple) {
+            if ((":" + kind).equals(t.path("tuple").path(0).asText())) {
+                t.path("tuple").path(1).forEach(e -> out.add(e.toString()));
+            }
+        }
+        return out;
+    }
+
+    @Test
+    void aNewRuleIsWrittenAsHostAndReasonNeverABareHost() throws Exception {
+        JsonNode root = M.readTree(cfg("[]", "[]"));
+        var out = AkkomaFederationAdapter.mrfSimpleWith(root, "reject", "bad.example", "spam wave", true);
+        assertEquals(List.of("{\"tuple\":[\"bad.example\",\"spam wave\"]}"), entriesOf(out, "reject"));
+    }
+
+    @Test
+    void aBlankReasonGetsTheDefault() throws Exception {
+        JsonNode root = M.readTree(cfg("[{\"tuple\":[\":reject\",[]]}]", "[]"));
+        for (String blank : new String[] {null, "", "   "}) {
+            var out = AkkomaFederationAdapter.mrfSimpleWith(root, "reject", "bad.example", blank, true);
+            assertEquals(List.of("{\"tuple\":[\"bad.example\",\"" + AkkomaFederationAdapter.DEFAULT_REASON + "\"]}"),
+                    entriesOf(out, "reject"));
+        }
+    }
+
+    @Test
+    void bareHostsAlreadyLiveAreUpgradedInEverySubListOnTheNextWrite() throws Exception {
+        JsonNode root = M.readTree(cfg("[{\"tuple\":[\":reject\",[\"old.example\",{\"tuple\":[\"kept.example\",\"theirs\"]}]]},"
+                + "{\"tuple\":[\":media_removal\",[\"big.example\"]]}]", "[]"));
+        var out = AkkomaFederationAdapter.mrfSimpleWith(root, "reject", "new.example", "why", true);
+        String d = AkkomaFederationAdapter.DEFAULT_REASON;
+        assertEquals(List.of("{\"tuple\":[\"old.example\",\"" + d + "\"]}", "{\"tuple\":[\"kept.example\",\"theirs\"]}",
+                "{\"tuple\":[\"new.example\",\"why\"]}"), entriesOf(out, "reject"));
+        assertEquals(List.of("{\"tuple\":[\"big.example\",\"" + d + "\"]}"), entriesOf(out, "media_removal"));
+    }
+
+    @Test
+    void reAddingKeepsTheOldReasonUnlessANewOneIsGiven() throws Exception {
+        JsonNode root = M.readTree(cfg("[{\"tuple\":[\":reject\",[{\"tuple\":[\"bad.example\",\"first\"]}]]}]", "[]"));
+        assertEquals(List.of("{\"tuple\":[\"bad.example\",\"first\"]}"),
+                entriesOf(AkkomaFederationAdapter.mrfSimpleWith(root, "reject", "BAD.example", null, true), "reject"));
+        assertEquals(List.of("{\"tuple\":[\"bad.example\",\"second\"]}"),
+                entriesOf(AkkomaFederationAdapter.mrfSimpleWith(root, "reject", "bad.example", "second", true), "reject"));
+    }
+
+    @Test
+    void removingDropsBothShapesAndUpgradesTheRest() throws Exception {
+        JsonNode root = M.readTree(cfg("[{\"tuple\":[\":reject\",[\"gone.example\",{\"tuple\":[\"also.example\",\"x\"]},\"stay.example\"]]}]", "[]"));
+        var out = AkkomaFederationAdapter.mrfSimpleWith(root, "reject", "gone.example", null, false);
+        assertEquals(List.of("{\"tuple\":[\"also.example\",\"x\"]}",
+                "{\"tuple\":[\"stay.example\",\"" + AkkomaFederationAdapter.DEFAULT_REASON + "\"]}"), entriesOf(out, "reject"));
+        out = AkkomaFederationAdapter.mrfSimpleWith(root, "reject", "also.example", null, false);
+        assertEquals(2, entriesOf(out, "reject").size());
+    }
+
+    @Test
+    void theWriteGoesOutWithTheReason() {
+        Fake f = new Fake();
+        f.config = cfg("[]", "[]");
+        List<String> posted = new java.util.ArrayList<>();
+        WebClient capturing = f.client().mutate().filter((req, next) -> {
+            if (req.method() == org.springframework.http.HttpMethod.POST) {
+                posted.add(req.url().getPath());
+            }
+            return next.exchange(req);
+        }).build();
+        var o = new AkkomaFederationAdapter(capturing, true).apply("reject", "bad.example", "spam", true).block();
+        assertEquals("applied", o.status());
+        assertEquals(List.of("/api/v1/pleroma/admin/config"), posted);
+    }
 }

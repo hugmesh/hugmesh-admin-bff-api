@@ -21,6 +21,11 @@ public interface FederationAdapter {
     /** Make (kind, domain) live. Never throws for a backend refusal: returns the outcome. */
     Mono<Outcome> apply(String kind, String domain, boolean add);
 
+    /** As {@link #apply(String, String, boolean)}, with the admin's reason (may be blank) for services that keep one. */
+    default Mono<Outcome> apply(String kind, String domain, String reason, boolean add) {
+        return apply(kind, domain, add);
+    }
+
     /** Relays this service follows (Akkoma only). */
     default Mono<List<String>> relays() { return Mono.just(List.of()); }
 

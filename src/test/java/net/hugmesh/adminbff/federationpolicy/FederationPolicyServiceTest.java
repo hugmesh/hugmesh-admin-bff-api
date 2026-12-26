@@ -40,7 +40,12 @@ class FederationPolicyServiceTest {
         public boolean configured() { return true; }
         public Mono<List<String>> peers() { return Mono.just(List.of("p.example")); }
         public Mono<List<Live>> live() { return Mono.just(live); }
+        String lastReason;
         public Mono<Outcome> apply(String k, String d, boolean add) { return Mono.just(next); }
+        @Override public Mono<Outcome> apply(String k, String d, String reason, boolean add) {
+            lastReason = reason;
+            return apply(k, d, add);
+        }
     }
 
     private FederationPolicyService svc(MemStore st, FakeAdapter... a) {
@@ -50,9 +55,11 @@ class FederationPolicyServiceTest {
     @Test
     void addStoresTheOutcomeAndAudits() {
         var st = new MemStore();
-        var s = svc(st, new FakeAdapter(FedService.AKKOMA, FederationAdapter.Outcome.applied()));
-        var r = s.add(FedService.AKKOMA, "alice", "reject", "  Bad.Example ", "spam").block();
+        var fake = new FakeAdapter(FedService.AKKOMA, FederationAdapter.Outcome.applied());
+        var s = svc(st, fake);
+        var r = s.add(FedService.AKKOMA, "alice", "reject", "  Bad.Example ", " spam ").block();
         assertEquals("applied", r.get("status"));
+        assertEquals("spam", fake.lastReason);
         assertEquals("bad.example", st.rules.get(0).domain());
         assertEquals(1, st.audits.size());
         assertEquals("alice", st.audits.get(0).actor());
