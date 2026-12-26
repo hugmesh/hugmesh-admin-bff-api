@@ -127,7 +127,7 @@ public class FederationPolicyService {
             return Mono.error(new InvalidException("reason is too long (500 characters at most)"));
         }
         Instant now = Instant.now();
-        return adapter(s).apply(kind, domain, true)
+        return adapter(s).apply(kind, domain, why, true)
                 .flatMap(o -> store.upsert(new FederationPolicyStore.Rule(s.id(), domain, kind, why, o.status(),
                                 o.detail(), actor, now, now))
                         .then(record(actor, s, "add", domain, kind, o))

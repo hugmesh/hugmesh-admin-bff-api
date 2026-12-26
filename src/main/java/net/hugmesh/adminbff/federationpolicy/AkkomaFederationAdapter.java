@@ -23,8 +23,13 @@ import java.util.List;
  *
  * <p>{@code :mrf_simple} is stored as ONE keyword list, and the config endpoint replaces the whole
  * value. So every write reads the current list, changes only the one sub-list, and sends all the
- * other sub-lists back untouched; entries the console did not create keep whatever shape they had
- * (plain host strings or {@code {"tuple":[host,reason]}}).
+ * other sub-lists back.
+ *
+ * <p>Every entry is written as {@code {"tuple":[host,reason]}}. Akkoma 3.20 crashes in
+ * {@code SimplePolicy} on a bare host string (every {@code verify_credentials} call then answers
+ * HTTP 500 until the list is fixed), so a bare entry already in the list, from an older admin-bff
+ * or a hand edit, is upgraded to a tuple with {@link #DEFAULT_REASON} on the next write. Reads
+ * still accept both shapes.
  *
  * <p>The rules only act while {@code Pleroma.Web.ActivityPub.MRF.SimplePolicy} is among the active
  * MRF policies; {@link #enforcing()} reports that so the console never shows a dead rule as live.
@@ -35,6 +40,8 @@ public class AkkomaFederationAdapter implements FederationAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(AkkomaFederationAdapter.class);
     static final String SIMPLE_POLICY = "Pleroma.Web.ActivityPub.MRF.SimplePolicy";
+    /** Reason written when the admin gave none (Akkoma may show it publicly, so it says nothing more). */
+    static final String DEFAULT_REASON = "No reason given";
     private static final Duration TIMEOUT = Duration.ofSeconds(15);
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -119,10 +126,15 @@ public class AkkomaFederationAdapter implements FederationAdapter {
 
     @Override
     public Mono<Outcome> apply(String kind, String domain, boolean add) {
+        return apply(kind, domain, null, add);
+    }
+
+    @Override
+    public Mono<Outcome> apply(String kind, String domain, String reason, boolean add) {
         if (!configured) {
             return Mono.just(Outcome.failed("no Akkoma admin credential is configured for admin-bff"));
         }
-        return config().flatMap(root -> applyTo(root, kind, domain, add)).onErrorResume(e -> {
+        return config().flatMap(root -> applyTo(root, kind, domain, reason, add)).onErrorResume(e -> {
             log.warn("[federation] akkoma {} {} {} failed: {}", add ? "add" : "remove", kind, domain, e.toString());
             return Mono.just(Outcome.failed(brief(e)));
         });
@@ -166,51 +178,77 @@ public class AkkomaFederationAdapter implements FederationAdapter {
             return false;
     }
 
-    private Mono<Outcome> applyTo(JsonNode root, String kind, String domain, boolean add) {
-            JsonNode simple = find(root, ":pleroma", ":mrf_simple");
-            ArrayNode value = JSON.createArrayNode();
-            boolean seen = false;
-            if (simple != null && simple.path("value").isArray()) {
-                for (JsonNode tuple : simple.get("value")) {
-                    if (!subKey(tuple).equals(kind)) {
-                        value.add(tuple);
-                        continue;
-                    }
-                    seen = true;
-                    ArrayNode list = JSON.createArrayNode();
-                    JsonNode cur = tuple.path("tuple").path(1);
-                    boolean present = false;
-                    if (cur.isArray()) {
-                        for (JsonNode e : cur) {
-                            if (hostOf(e).equalsIgnoreCase(domain)) {
-                                present = true;
-                                if (add) {
-                                    list.add(e);
-                                }
-                            } else {
-                                list.add(e);
-                            }
-                        }
-                    }
-                    if (add && !present) {
-                        list.add(domain);
-                    }
-                    value.add(tupleOf(kind, list));
-                }
-            }
-            if (!seen && add) {
-                value.add(tupleOf(kind, JSON.createArrayNode().add(domain)));
-            }
+    private Mono<Outcome> applyTo(JsonNode root, String kind, String domain, String reason, boolean add) {
             ObjectNode body = JSON.createObjectNode();
             ArrayNode configs = body.putArray("configs");
             ObjectNode c = configs.addObject();
             c.put("group", ":pleroma");
             c.put("key", ":mrf_simple");
-            c.set("value", value);
+            c.set("value", mrfSimpleWith(root, kind, domain, reason, add));
             return web.post().uri("/api/v1/pleroma/admin/config")
                     .contentType(MediaType.APPLICATION_JSON).bodyValue(body)
                     .retrieve().toBodilessEntity().timeout(TIMEOUT)
                     .thenReturn(Outcome.applied());
+    }
+
+    /**
+     * The whole :mrf_simple value with (kind, domain) added or removed. Every host entry in every
+     * sub-list comes back as a {@code {"tuple":[host,reason]}}; sub-lists that are not lists are
+     * sent back untouched.
+     */
+    static ArrayNode mrfSimpleWith(JsonNode root, String kind, String domain, String reason, boolean add) {
+            JsonNode simple = find(root, ":pleroma", ":mrf_simple");
+            String why = reason == null || reason.isBlank() ? null : reason.trim();
+            ArrayNode value = JSON.createArrayNode();
+            boolean seen = false;
+            if (simple != null && simple.path("value").isArray()) {
+                for (JsonNode tuple : simple.get("value")) {
+                    JsonNode cur = tuple.path("tuple").path(1);
+                    boolean mine = subKey(tuple).equals(kind);
+                    if (!mine && !cur.isArray()) {
+                        value.add(tuple);
+                        continue;
+                    }
+                    seen |= mine;
+                    ArrayNode list = JSON.createArrayNode();
+                    boolean present = false;
+                    if (cur.isArray()) {
+                        for (JsonNode e : cur) {
+                            if (mine && hostOf(e).equalsIgnoreCase(domain)) {
+                                present = true;
+                                if (add) {
+                                    list.add(why == null ? withReason(e) : hostTuple(hostOf(e), why));
+                                }
+                            } else {
+                                list.add(withReason(e));
+                            }
+                        }
+                    }
+                    if (mine && add && !present) {
+                        list.add(hostTuple(domain, why == null ? DEFAULT_REASON : why));
+                    }
+                    value.add(tupleOf(subKey(tuple), list));
+                }
+            }
+            if (!seen && add) {
+                value.add(tupleOf(kind, JSON.createArrayNode().add(hostTuple(domain, why == null ? DEFAULT_REASON : why))));
+            }
+            return value;
+    }
+
+    /** One list entry in the {@code {"tuple":[host,reason]}} shape Akkoma needs; a tuple that already has a reason is kept. */
+    static JsonNode withReason(JsonNode entry) {
+        JsonNode t = entry.path("tuple");
+        if (t.isArray() && t.size() >= 2 && t.get(1).isTextual()) {
+            return entry;
+        }
+        return hostTuple(hostOf(entry), DEFAULT_REASON);
+    }
+
+    private static ObjectNode hostTuple(String host, String reason) {
+        ObjectNode t = JSON.createObjectNode();
+        t.putArray("tuple").add(host).add(reason);
+        return t;
     }
 
     @Override
