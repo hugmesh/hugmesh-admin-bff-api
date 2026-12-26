@@ -27,6 +27,8 @@ import reactor.core.publisher.Mono;
  *       its {@code users} list, so membership is written with {@code update-user} limited to
  *       {@code columns=groups}, which leaves every other field of the account alone;</li>
  *   <li>Casdoor accepts a group that does not exist, so {@link #ensureGroup} comes first;</li>
+ *   <li>{@code delete-group} refuses a group that any account still carries ("group has users"),
+ *       so {@link #removeIfEmpty} cannot take a group from someone added a moment before;</li>
  *   <li>a refusal is an HTTP 200 with {@code status: error}, so the body decides, not the code.</li>
  * </ul>
  *
@@ -132,6 +134,19 @@ class HomeCasdoorClient {
                         "type", "Virtual", "parentId", organization, "isTopGroup", true, "isEnabled", true))
                         .onErrorResume(ApiException.class, e -> exists(group)
                                 .flatMap(now -> now ? Mono.empty() : Mono.error(e))));
+    }
+
+    /**
+     * Deletes the group once no account carries it. An empty group grants nothing, but left behind
+     * it would pile up in Casdoor's group list. Casdoor itself refuses to delete a group that has
+     * users, so a person put in between the check and the delete keeps it.
+     */
+    Mono<Void> removeIfEmpty(HomeGroup group) {
+        return members(group)
+                .filter(List::isEmpty)
+                .flatMap(nobody -> exists(group))
+                .filter(Boolean::booleanValue)
+                .flatMap(there -> post("/api/delete-group", Map.of("owner", organization, "name", group.groupName())));
     }
 
     /**

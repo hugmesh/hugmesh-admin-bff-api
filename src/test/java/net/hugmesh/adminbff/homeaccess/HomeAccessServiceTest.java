@@ -40,6 +40,70 @@ class HomeAccessServiceTest {
     }
 
     @Test
+    void theLastPersonTakenOutOfARoomTakesItsGroupWithThem() {
+        service().add(manager("mia"), KITCHEN, "bob").block();
+        service().remove(manager("mia"), KITCHEN, "bob").block();
+        assertThat(casdoor.groups).doesNotContain("home--main-house--kitchen");
+        assertThat(casdoor.writes).filteredOn(w -> w.startsWith("/api/delete-group")).hasSize(1);
+    }
+
+    @Test
+    void aRoomSomeoneStillUsesKeepsItsGroup() {
+        casdoor.user("zed");
+        service().add(manager("mia"), KITCHEN, "bob").block();
+        service().add(manager("mia"), KITCHEN, "zed").block();
+        service().remove(manager("mia"), KITCHEN, "bob").block();
+        assertThat(casdoor.groups).contains("home--main-house--kitchen");
+        assertThat(casdoor.groupsOf("zed")).contains("hugmesh/home--main-house--kitchen");
+        assertThat(casdoor.writes).noneMatch(w -> w.startsWith("/api/delete-group"));
+    }
+
+    @Test
+    void aWholeBuildingsGroupGoesWithItsLastHolder() {
+        Authentication admin = caller("ada", "https://id.example", "ROLE_ADMIN");
+        HomeGroup annex = HomeGroup.building("annex");
+        service().add(admin, annex, "bob").block();
+        assertThat(casdoor.groups).contains("home--annex");
+        service().remove(admin, annex, "bob").block();
+        assertThat(casdoor.groups).doesNotContain("home--annex");
+        assertThat(casdoor.groupsOf("bob")).containsExactly("hugmesh/headscale");
+    }
+
+    @Test
+    void someoneAddedJustBeforeTheDeleteKeepsTheGroup() {
+        casdoor.user("zed");
+        service().add(manager("mia"), KITCHEN, "bob").block();
+        // another manager's add lands between the check and the delete; Casdoor refuses the delete
+        casdoor.beforeGroupDelete = () -> casdoor.groupsOf("zed").add("hugmesh/home--main-house--kitchen");
+        service().remove(manager("mia"), KITCHEN, "bob").block();
+        assertThat(casdoor.groups).contains("home--main-house--kitchen");
+        assertThat(casdoor.groupsOf("bob")).containsExactly("hugmesh/headscale");
+    }
+
+    @Test
+    void aGroupDeletedDuringAnAddIsMadeAgain() {
+        // a removal that emptied the room deletes its group after this add made sure of it
+        casdoor.beforeUserWrite = () -> casdoor.groups.remove("home--main-house--kitchen");
+        service().add(manager("mia"), KITCHEN, "bob").block();
+        assertThat(casdoor.groupsOf("bob")).contains("hugmesh/home--main-house--kitchen");
+        assertThat(casdoor.groups).contains("home--main-house--kitchen");
+    }
+
+    @Test
+    void aFailedCleanUpStillReportsTheRemoval() {
+        casdoor.refuseGroupDeletes = true;
+        service().add(manager("mia"), KITCHEN, "bob").block();
+        service().remove(manager("mia"), KITCHEN, "bob").block();
+        assertThat(casdoor.groupsOf("bob")).containsExactly("hugmesh/headscale");
+        assertThat(casdoor.groups).contains("home--main-house--kitchen");
+
+        // the next removal from the room tries again
+        casdoor.refuseGroupDeletes = false;
+        service().remove(manager("mia"), KITCHEN, "bob").block();
+        assertThat(casdoor.groups).doesNotContain("home--main-house--kitchen");
+    }
+
+    @Test
     void aManagerCannotTouchAnotherBuilding() {
         refused(() -> service().add(manager("mia"), ANNEX_HALL, "bob").block(), HttpStatus.FORBIDDEN);
         refused(() -> service().remove(manager("mia"), ANNEX_HALL, "bob").block(), HttpStatus.FORBIDDEN);

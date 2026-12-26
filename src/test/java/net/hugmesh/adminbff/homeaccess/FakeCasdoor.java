@@ -33,7 +33,10 @@ class FakeCasdoor {
     final List<String> writes = new ArrayList<>();
     /** Runs just before a user update is stored, to play another writer. */
     Runnable beforeUserWrite = () -> { };
+    /** Runs just before a group is deleted, to play another writer. */
+    Runnable beforeGroupDelete = () -> { };
     boolean loseUserWrites;
+    boolean refuseGroupDeletes;
     boolean refuseAll;
 
     FakeCasdoor user(String name, String... userGroups) {
@@ -83,6 +86,14 @@ class FakeCasdoor {
         if (path.equals("/api/add-group")) {
             return groups.add((String) body.get("name")) ? data("Affected")
                     : reply(Map.of("status", "error", "msg", "UNIQUE constraint failed"));
+        }
+        if (path.equals("/api/delete-group")) {
+            beforeGroupDelete.run();
+            String id = body.get("owner") + "/" + body.get("name");
+            if (refuseGroupDeletes || users.values().stream().anyMatch(u -> ((List<?>) u.get("groups")).contains(id))) {
+                return reply(Map.of("status", "error", "msg", "group has users"));
+            }
+            return data(groups.remove((String) body.get("name")) ? "Affected" : "Unaffected");
         }
         if (!path.equals("/api/update-user") || !"groups".equals(q.get("columns"))) {
             throw new IllegalStateException("only the groups column may be written, got " + path + q);
