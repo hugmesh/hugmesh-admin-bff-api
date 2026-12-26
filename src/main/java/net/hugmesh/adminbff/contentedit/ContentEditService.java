@@ -58,6 +58,16 @@ public class ContentEditService {
         return catalog;
     }
 
+    /** The pages repository as configured ({@code owner/name}, may hold {@code {domain}}). */
+    public String pagesRepoTemplate() {
+        return pagesRepo;
+    }
+
+    /** The settings repository as configured; "" when none is set. */
+    public String settingsRepoTemplate() {
+        return valuesRepo;
+    }
+
     static void requireDomain(String domain) {
         if (domain == null || !DOMAIN.matcher(domain).matches()) {
             throw ApiException.badRequest("that is not a domain name");

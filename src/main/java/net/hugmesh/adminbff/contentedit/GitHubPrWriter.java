@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -67,7 +68,10 @@ public class GitHubPrWriter implements RepoWriter {
         return Mono.defer(() -> get("/repos/" + where.repo() + "/contents/" + path(where, logicalPath)))
                 .map(n -> Optional.of(new String(
                         Base64.getMimeDecoder().decode(n.path("content").asText("")), StandardCharsets.UTF_8)))
-                .onErrorResume(WebClientResponseException.NotFound.class, e -> Mono.just(Optional.empty()));
+                .onErrorResume(WebClientResponseException.NotFound.class, e -> Mono.just(Optional.empty()))
+                // A 401 or 403 here used to escape as a bare 500: say why instead (#1609).
+                .onErrorMap(WebClientResponseException.class, e -> explain("reading the current content", where.repo(), e))
+                .onErrorMap(WebClientRequestException.class, e -> GitHubReasons.unreachable("reading the current content", e));
     }
 
     @Override
@@ -80,7 +84,8 @@ public class GitHubPrWriter implements RepoWriter {
             String repo = where.repo();
             return get("/repos/" + repo).flatMap(r -> openPullRequest(repo,
                     r.path("default_branch").asText("main"), writes, removes, title, body))
-                    .onErrorMap(WebClientResponseException.class, e -> explain(repo, e));
+                    .onErrorMap(WebClientResponseException.class, e -> explain(repo, e))
+                    .onErrorMap(WebClientRequestException.class, e -> GitHubReasons.unreachable("the page proposal", e));
         });
     }
 
@@ -146,16 +151,13 @@ public class GitHubPrWriter implements RepoWriter {
     }
 
     /** GitHub answers 404 for a private repository the token cannot see, so a bare 500 told the
-     *  admin nothing. Say what to check; the token itself never appears in the message. */
+     *  admin nothing, and the 502 that replaced it looked like a broken gateway. A 401, 403 or 404
+     *  is now a 424 that says what to check (GitHubReasons); the token itself never appears. */
     static RuntimeException explain(String repo, WebClientResponseException e) {
-        int code = e.getStatusCode().value();
-        if (code == 404 || code == 403 || code == 401) {
-            return net.hugmesh.commons.web.ApiException.badGateway("GitHub refused the page proposal for "
-                    + repo + " (HTTP " + code + "). The access token cannot reach that repository: check that "
-                    + "the token's owner is the repository's organisation, that the repository is selected "
-                    + "for the token, that the organisation has approved it, and that it may write contents "
-                    + "and pull requests.");
-        }
-        return e;
+        return explain("the page proposal", repo, e);
+    }
+
+    static RuntimeException explain(String action, String repo, WebClientResponseException e) {
+        return GitHubReasons.explain(action, repo, e);
     }
 }

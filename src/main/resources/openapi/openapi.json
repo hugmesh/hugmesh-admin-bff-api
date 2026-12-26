@@ -10966,6 +10966,36 @@
         }
       }
     },
+    "/bff/admin/content-editors/check" : {
+      "get" : {
+        "tags" : [ "content-edit-controller" ],
+        "summary" : "Check the page editors' GitHub token and repositories",
+        "operationId" : "contentEditorsCheck",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/cloud-backups/{id}/versions" : {
       "get" : {
         "tags" : [ "backup-admin-controller" ],

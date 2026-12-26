@@ -25,9 +25,11 @@ import java.util.Map;
 public class ContentEditController {
 
     private final ContentEditService service;
+    private final ContentEditCheck check;
 
-    public ContentEditController(ContentEditService service) {
+    public ContentEditController(ContentEditService service, ContentEditCheck check) {
         this.service = service;
+        this.check = check;
     }
 
     public record PageBody(@NotNull String slug, @NotNull String title, @NotNull String html, String audience) {}
@@ -124,5 +126,18 @@ public class ContentEditController {
     public Mono<Map<String, Object>> putAttributes(@PathVariable String app, @RequestParam String domain,
                                                    @Valid @RequestBody AttributesRequest body) {
         return service.proposeAttributes(app, domain, body.values()).map(ContentEditController::change);
+    }
+
+    /**
+     * Can the page editors' token read and push to the pages and settings repositories, and use
+     * their pull requests (generator #1609 phase 2)? Read-only at GitHub. Says only whether a
+     * token is present and where it came from, never its value. {@code domain} picks the pages
+     * repository when it is chosen per domain.
+     */
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    @Operation(summary = "Check the page editors' GitHub token and repositories", operationId = "contentEditorsCheck")
+    @GetMapping("/content-editors/check")
+    public Mono<Map<String, Object>> checkEditors(@RequestParam(required = false) String domain) {
+        return check.check(domain);
     }
 }
