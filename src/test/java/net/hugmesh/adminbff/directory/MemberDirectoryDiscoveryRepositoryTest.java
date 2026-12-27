@@ -2,11 +2,12 @@ package net.hugmesh.adminbff.directory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import net.hugmesh.adminbff.support.AdminBffPostgresTestSupport;
+import net.hugmesh.adminbff.support.TestDatabaseConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.data.r2dbc.test.autoconfigure.DataR2dbcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import reactor.test.StepVerifier;
@@ -15,13 +16,10 @@ import reactor.test.StepVerifier;
  * The 490 changelog applies and the switch round-trips: no row reads as empty (the service's "on"),
  * a write inserts once and then updates in place, and the off list holds only domains that are off.
  */
-@SpringBootTest(classes = MemberDirectoryDiscoveryRepositoryTest.Boot.class)
+@DataR2dbcTest
+@Import(TestDatabaseConfig.class)
 @ActiveProfiles("test")
-class MemberDirectoryDiscoveryRepositoryTest extends AdminBffPostgresTestSupport {
-
-    @org.springframework.boot.SpringBootConfiguration
-    @org.springframework.boot.autoconfigure.EnableAutoConfiguration
-    static class Boot { }
+class MemberDirectoryDiscoveryRepositoryTest {
 
     @Autowired R2dbcEntityTemplate template;
 

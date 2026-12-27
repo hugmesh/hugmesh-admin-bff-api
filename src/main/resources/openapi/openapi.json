@@ -649,63 +649,6 @@
         }
       }
     },
-    "/bff/admin/members/discovery" : {
-      "get" : {
-        "tags" : [ "member-directory-discovery-controller" ],
-        "summary" : "Can members of a domain be found by name",
-        "operationId" : "memberDirectoryDiscoveryGet",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "maxLength" : 255,
-            "minLength" : 0,
-            "type" : "string",
-            "default" : ""
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Setting"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put" : {
-        "tags" : [ "member-directory-discovery-controller" ],
-        "summary" : "Turn member search for a domain on or off",
-        "operationId" : "memberDirectoryDiscoveryPut",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/DiscoveryRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Setting"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bff/home-access/{building}/rooms/{room}/people/{username}" : {
       "put" : {
         "tags" : [ "home-access-controller" ],
@@ -1159,6 +1102,63 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RoleMfaPolicy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/members/discovery" : {
+      "get" : {
+        "tags" : [ "member-directory-discovery-controller" ],
+        "summary" : "Can members of a domain be found by name",
+        "operationId" : "memberDirectoryDiscoveryGet",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string",
+            "default" : ""
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Setting"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "member-directory-discovery-controller" ],
+        "summary" : "Turn member search for a domain on or off",
+        "operationId" : "memberDirectoryDiscoveryPut",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DiscoveryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Setting"
                 }
               }
             }
@@ -12497,39 +12497,6 @@
           }
         }
       },
-      "DiscoveryRequest" : {
-        "required" : [ "enabled" ],
-        "type" : "object",
-        "properties" : {
-          "domain" : {
-            "maxLength" : 255,
-            "minLength" : 0,
-            "type" : "string"
-          },
-          "enabled" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "Setting" : {
-        "type" : "object",
-        "properties" : {
-          "domain" : {
-            "type" : "string"
-          },
-          "enabled" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "Discovery" : {
-        "type" : "object",
-        "properties" : {
-          "enabled" : {
-            "type" : "boolean"
-          }
-        }
-      },
       "TorUpstreamRequest" : {
         "type" : "object",
         "properties" : {
@@ -12726,6 +12693,31 @@
           "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
+          }
+        }
+      },
+      "DiscoveryRequest" : {
+        "required" : [ "enabled" ],
+        "type" : "object",
+        "properties" : {
+          "domain" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "Setting" : {
+        "type" : "object",
+        "properties" : {
+          "domain" : {
+            "type" : "string"
+          },
+          "enabled" : {
+            "type" : "boolean"
           }
         }
       },
@@ -16662,6 +16654,14 @@
           },
           "identity" : {
             "type" : "string"
+          }
+        }
+      },
+      "Discovery" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
           }
         }
       },
