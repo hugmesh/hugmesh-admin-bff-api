@@ -48,6 +48,19 @@ public interface MeshUserDirectoryRepository extends ReactiveCrudRepository<Mesh
                                 @Param("prefix") String prefix,
                                 @Param("limit") int limit);
 
+    /**
+     * SUPERADMIN, with some domains' switch off (490): every domain except the issuers of those domains.
+     * {@code :unstamped} says whether rows with no issuer stamp may be listed (they belong to the one
+     * domain of a single-issuer deployment, so they go when that domain is off).
+     */
+    @Query("SELECT id, casdoor_username, localpart, account_issuer, casdoor_sub, provider, handle, roles FROM account WHERE " + VISIBLE
+            + "AND (account_issuer NOT IN (:off) OR (account_issuer IS NULL AND :unstamped = TRUE)) " + ORDER)
+    Flux<MeshUserRow> searchAllExcept(@Param("off") Collection<String> offIssuers,
+                                      @Param("unstamped") boolean unstamped,
+                                      @Param("contains") String contains,
+                                      @Param("prefix") String prefix,
+                                      @Param("limit") int limit);
+
     String LOOKUP = "registration_complete = TRUE AND casdoor_username IN (:names) ";
 
     /** Exact-name lookup (a panel labelling people it already has), scoped like {@link #searchInIssuers}. */

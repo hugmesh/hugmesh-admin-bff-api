@@ -778,4 +778,7 @@
     <!-- 480: per-domain favicon columns on domain_registry (hugmesh-generator#1587). Additive;
          appended LAST. -->
     <include file="db/changelog/480-domain-registry-favicon.xml"/>
+    <!-- 490: per-domain switch for member directory search (hugmesh-generator#1565, phase 1).
+         No row = on. Additive; appended LAST. -->
+    <include file="db/changelog/490-member-directory-discovery.xml"/>
 </databaseChangeLog>

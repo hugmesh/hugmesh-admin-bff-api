@@ -24,7 +24,11 @@ import java.util.stream.Collectors;
  *   <li>only a SUPERADMIN scope reaches the unscoped finder;</li>
  *   <li>the row cap is the SQL {@code LIMIT}, and a fragment shorter than {@link #MIN_QUERY} returns
  *       nothing, so the endpoint answers "who is named like this" and cannot be walked to list everyone;</li>
- *   <li>rows carry NO e-mail/handle ({@link MeshUser}).</li>
+ *   <li>rows carry NO e-mail/handle ({@link MeshUser});</li>
+ *   <li>a domain whose member-search switch is off ({@link MemberDirectoryDiscoveryService}) lists
+ *       nobody: its own members get an empty list without a query, and a SUPERADMIN's cross-domain
+ *       search leaves its issuers out in the SQL. The exact-name {@link #lookup} is not discovery and
+ *       is unaffected, exactly as for a member who hides themselves.</li>
  * </ul>
  */
 @Service
@@ -41,11 +45,14 @@ public class MeshUserDirectoryService {
     private final MeshUserDirectoryRepository repo;
     private final DomainRegistry domains;
     private final RoleTierResolver tiers;
+    private final MemberDirectoryDiscoveryService discovery;
 
-    public MeshUserDirectoryService(MeshUserDirectoryRepository repo, DomainRegistry domains, RoleTierResolver tiers) {
+    public MeshUserDirectoryService(MeshUserDirectoryRepository repo, DomainRegistry domains, RoleTierResolver tiers,
+                                    MemberDirectoryDiscoveryService discovery) {
         this.repo = repo;
         this.domains = domains;
         this.tiers = tiers;
+        this.discovery = discovery;
     }
 
     public Mono<List<MeshUser>> search(PrincipalDomain scope, String query, int limit) {
@@ -60,16 +67,29 @@ public class MeshUserDirectoryService {
         PrincipalDomain effective = scope == null ? PrincipalDomain.forDomain(PrincipalDomain.NO_DOMAIN) : scope;
 
         if (effective.superadmin()) {
-            return withTiers(repo.searchAll(contains, prefix, cap).collectList());
+            return discovery.disabledDomains().flatMap(off -> {
+                Set<String> offIssuers = issuersIn(off);
+                if (offIssuers.isEmpty()) {
+                    return withTiers(repo.searchAll(contains, prefix, cap).collectList());
+                }
+                // Unstamped rows belong to the one domain of a single-issuer deployment, and that domain is off.
+                boolean unstamped = domains.isMultiIssuer();
+                return withTiers(repo.searchAllExcept(offIssuers, unstamped, contains, prefix, cap).collectList());
+            });
         }
         Set<String> issuers = issuersOf(effective);
         if (issuers.isEmpty()) {
             return Mono.just(List.of());
         }
-        var rows = domains.isMultiIssuer()
-                ? repo.searchInIssuers(issuers, contains, prefix, cap)
-                : repo.searchInIssuersOrUnstamped(issuers, contains, prefix, cap);
-        return withTiers(rows.collectList());
+        return discovery.isEnabled(effective.domain()).flatMap(on -> {
+            if (!on) {
+                return Mono.just(List.<MeshUser>of());
+            }
+            var rows = domains.isMultiIssuer()
+                    ? repo.searchInIssuers(issuers, contains, prefix, cap)
+                    : repo.searchInIssuersOrUnstamped(issuers, contains, prefix, cap);
+            return withTiers(rows.collectList());
+        });
     }
 
     /**
@@ -112,6 +132,16 @@ public class MeshUserDirectoryService {
             return Mono.just(false);
         }
         return repo.isHidden(sub).defaultIfEmpty(false);
+    }
+
+    /** The trusted issuers of any of these (normalised) domains. */
+    private Set<String> issuersIn(Set<String> offDomains) {
+        if (offDomains.isEmpty()) {
+            return Set.of();
+        }
+        return domains.trustedIssuers().stream()
+                .filter(i -> offDomains.contains(MemberDirectoryDiscoveryService.normalize(domains.domainOf(i))))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     private Set<String> issuersOf(PrincipalDomain scope) {
