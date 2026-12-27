@@ -33,9 +33,12 @@ import java.util.List;
 public class MeshUserDirectoryInternalController {
 
     private final MeshUserDirectoryService service;
+    private final MemberDirectoryDiscoveryService discovery;
 
-    public MeshUserDirectoryInternalController(MeshUserDirectoryService service) {
+    public MeshUserDirectoryInternalController(MeshUserDirectoryService service,
+                                               MemberDirectoryDiscoveryService discovery) {
         this.service = service;
+        this.discovery = discovery;
     }
 
     @Operation(summary = "Search mesh users", operationId = "meshUserDirectoryInternalSearch")
@@ -82,5 +85,16 @@ public class MeshUserDirectoryInternalController {
     @GetMapping("/visibility")
     public Mono<Visibility> visibility(@RequestParam("sub") @NotBlank @Size(max = 200) String sub) {
         return service.isHidden(sub).map(Visibility::new);
+    }
+
+    /** Whether a domain's members can be found by name (on when nothing is stored). */
+    public record Discovery(boolean enabled) {
+    }
+
+    @Operation(summary = "Can members of a domain be found by name", operationId = "meshUserDirectoryInternalDiscovery")
+    @GetMapping("/discovery")
+    public Mono<Discovery> discovery(@RequestParam(name = "domain", required = false, defaultValue = "")
+                                     @Size(max = 255) String domain) {
+        return discovery.isEnabled(domain).map(Discovery::new);
     }
 }

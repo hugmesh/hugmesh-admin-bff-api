@@ -28,9 +28,10 @@ class MeshUserDirectoryHiddenTest {
     @BeforeEach
     void setUp() {
         repo = mock(MeshUserDirectoryRepository.class);
+        MemberDirectoryDiscoveryService discovery = mock(MemberDirectoryDiscoveryService.class);
         service = new MeshUserDirectoryService(repo, mock(net.hugmesh.commons.security.DomainRegistry.class),
-                mock(RoleTierResolver.class));
-        controller = new MeshUserDirectoryInternalController(service);
+                mock(RoleTierResolver.class), discovery);
+        controller = new MeshUserDirectoryInternalController(service, discovery);
     }
 
     @Test
@@ -38,7 +39,8 @@ class MeshUserDirectoryHiddenTest {
         // VISIBLE is the WHERE shared by searchInIssuers, searchInIssuersOrUnstamped and searchAll, so one
         // assertion on it covers a scoped member and a superadmin alike.
         assertThat(MeshUserDirectoryRepository.VISIBLE).contains("directory_hidden = FALSE");
-        for (String finder : new String[] {"searchInIssuers", "searchInIssuersOrUnstamped", "searchAll"}) {
+        for (String finder : new String[] {"searchInIssuers", "searchInIssuersOrUnstamped", "searchAll",
+                "searchAllExcept"}) {
             var q = java.util.Arrays.stream(MeshUserDirectoryRepository.class.getMethods())
                     .filter(m -> m.getName().equals(finder)).findFirst().orElseThrow()
                     .getAnnotation(org.springframework.data.r2dbc.repository.Query.class).value();

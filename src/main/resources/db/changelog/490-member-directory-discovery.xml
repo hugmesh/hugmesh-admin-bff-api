@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!--
+      490 — member_directory_discovery (hugmesh-generator#1565, phase 1): a domain's switch for
+      whether its members can be found by name in the member directory at all.
+
+      One row per domain. NO ROW MEANS ON: until now every registered member of a domain has been
+      findable by the others on it (450 only lets a member hide themselves), and turning that off
+      by default would silently break "start a chat" on every existing mesh. A domain ADMIN or MOD
+      (or a SUPERADMIN) writes a row to turn it off, and back on.
+
+      Off means: the member directory search returns nobody from that domain, to its own members
+      and to a SUPERADMIN's cross-domain search alike. An exact-name lookup (labelling people the
+      caller already has) is unaffected, exactly as for a hidden member, because it discovers
+      nobody. The admin console's own typeahead is a different read and is unaffected too.
+
+      domain      the domain as the issuer registry names it, trimmed and lower-cased.
+      enabled     FALSE = nobody on the domain can be found by name.
+      updated_by  the Casdoor subject that last changed it.
+
+      Portable DDL (the tests run it on H2 and Testcontainers Postgres); the GRANT is gated on
+      dbms=postgresql. No DELETE grant: a domain is turned back on by writing TRUE. Additive;
+      appended LAST.
+    -->
+    <changeSet id="490-member-directory-discovery" author="hugmesh">
+        <comment>Per-domain switch for member directory search (absent row = on).</comment>
+        <createTable tableName="member_directory_discovery">
+            <column name="domain" type="varchar(255)">
+                <constraints primaryKey="true" primaryKeyName="pk_member_directory_discovery" nullable="false"/>
+            </column>
+            <column name="enabled" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="varchar(255)"/>
+            <column name="updated_at" type="timestamp with time zone" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="490-member-directory-discovery-grant" author="hugmesh">
+        <preConditions onFail="MARK_RAN" onError="MARK_RAN">
+            <dbms type="postgresql"/>
+        </preConditions>
+        <sql>GRANT SELECT, INSERT, UPDATE ON member_directory_discovery TO adminbff_app</sql>
+        <rollback>REVOKE SELECT, INSERT, UPDATE ON member_directory_discovery FROM adminbff_app</rollback>
+    </changeSet>
+</databaseChangeLog>

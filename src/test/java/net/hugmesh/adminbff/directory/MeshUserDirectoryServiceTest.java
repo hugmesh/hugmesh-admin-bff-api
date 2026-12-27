@@ -37,6 +37,7 @@ class MeshUserDirectoryServiceTest {
     MeshUserDirectoryRepository repo;
     DomainRegistry domains;
     RoleTierResolver tiers;
+    MemberDirectoryDiscoveryService discovery;
     MeshUserDirectoryService service;
 
     @BeforeEach
@@ -49,7 +50,10 @@ class MeshUserDirectoryServiceTest {
         when(domains.isMultiIssuer()).thenReturn(true);
         tiers = mock(RoleTierResolver.class);
         when(tiers.tiers()).thenReturn(Mono.just(Map.of()));
-        service = new MeshUserDirectoryService(repo, domains, tiers);
+        discovery = mock(MemberDirectoryDiscoveryService.class);
+        when(discovery.isEnabled(anyString())).thenReturn(Mono.just(true));
+        when(discovery.disabledDomains()).thenReturn(Mono.just(Set.of()));
+        service = new MeshUserDirectoryService(repo, domains, tiers, discovery);
     }
 
     private static MeshUserRow row(String user, String localpart, String issuer) {
