@@ -147,6 +147,12 @@ public class ContentEditService {
     static final String SHELL_OPTIONS = "assets/shell-options.json";
     /** Where the shell may put its main menu; the shell's own list (shell-options.service.ts). */
     public static final List<String> MENU_PLACEMENTS = List.of("top", "left", "right", "bottom");
+    /**
+     * Where the domain offers the Home and building app (hugmesh-generator#1643); the shell's own
+     * list (shell-options.service.ts HOME_APP_PLACEMENTS). {@code profile}: the profile menu only
+     * (the default), {@code menu}: the main menu bar too, {@code hidden}: nowhere on this domain.
+     */
+    public static final List<String> HOME_APP_PLACEMENTS = List.of("profile", "menu", "hidden");
 
     /** The domain's shell options as stored; every option at its default when the file is absent. */
     public Mono<Map<String, Object>> shellOptions(String domain) {
@@ -158,27 +164,54 @@ public class ContentEditService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("publicGreeter", false);
         out.put("menuPlacement", "top");
+        out.put("homeApp", "profile");
         try {
             JsonNode n = mapper.readTree(text);
             out.put("publicGreeter", n.path("publicGreeter").isBoolean() && n.path("publicGreeter").asBoolean());
             String p = n.path("menuPlacement").asText("");
             out.put("menuPlacement", MENU_PLACEMENTS.contains(p) ? p : "top");
+            String h = n.path("homeApp").asText("");
+            out.put("homeApp", HOME_APP_PLACEMENTS.contains(h) ? h : "profile");
         } catch (Exception ignored) {
             // an absent or unreadable file is the defaults, as it is for the shell
         }
         return out;
     }
 
+    /** As {@link #proposeShellOptions(String, boolean, String, String)}, keeping the stored home app place. */
     public Mono<RepoWriter.Result> proposeShellOptions(String domain, boolean publicGreeter, String menuPlacement) {
+        return proposeShellOptions(domain, publicGreeter, menuPlacement, null);
+    }
+
+    /**
+     * Propose the domain's whole shell options file. A {@code homeApp} of null or blank keeps the
+     * place stored now (so a console that predates the field does not reset it); any other value
+     * must be one of {@link #HOME_APP_PLACEMENTS}.
+     */
+    public Mono<RepoWriter.Result> proposeShellOptions(String domain, boolean publicGreeter, String menuPlacement,
+                                                       String homeApp) {
         requireDomain(domain);
         String placement = menuPlacement == null || menuPlacement.isBlank() ? "top" : menuPlacement.trim().toLowerCase();
         if (!MENU_PLACEMENTS.contains(placement)) {
             return Mono.error(ApiException.badRequest("the menu position must be one of "
                     + String.join(", ", MENU_PLACEMENTS)));
         }
+        String home = homeApp == null || homeApp.isBlank() ? null : homeApp.trim().toLowerCase();
+        if (home != null && !HOME_APP_PLACEMENTS.contains(home)) {
+            return Mono.error(ApiException.badRequest("the home app's place must be one of "
+                    + String.join(", ", HOME_APP_PLACEMENTS)));
+        }
+        Mono<String> homeNow = home != null ? Mono.just(home)
+                : shellOptions(domain).map(o -> String.valueOf(o.get("homeApp")));
+        return homeNow.flatMap(h -> writeShellOptions(domain, publicGreeter, placement, h));
+    }
+
+    private Mono<RepoWriter.Result> writeShellOptions(String domain, boolean publicGreeter, String placement,
+                                                      String homeApp) {
         Map<String, Object> opts = new LinkedHashMap<>();
         opts.put("publicGreeter", publicGreeter);
         opts.put("menuPlacement", placement);
+        opts.put("homeApp", homeApp);
         String text;
         try {
             text = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(opts) + "\n";
@@ -188,7 +221,7 @@ public class ContentEditService {
         return writer.propose(pagesAt(domain), Map.of(SHELL_OPTIONS, text), List.of(),
                 "Update shell options for " + domain,
                 "Edited from the admin console: public greeter " + (publicGreeter ? "on" : "off")
-                        + ", menu position " + placement + " for " + domain
+                        + ", menu position " + placement + ", home app " + homeApp + " for " + domain
                         + ". Review the diff, then merge to publish.");
     }
 
