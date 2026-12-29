@@ -203,23 +203,26 @@ public class ContentEditService {
         }
         Mono<String> homeNow = home != null ? Mono.just(home)
                 : shellOptions(domain).map(o -> String.valueOf(o.get("homeApp")));
-        return homeNow.flatMap(h -> {
-            Map<String, Object> opts = new LinkedHashMap<>();
-            opts.put("publicGreeter", publicGreeter);
-            opts.put("menuPlacement", placement);
-            opts.put("homeApp", h);
-            String text;
-            try {
-                text = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(opts) + "\n";
-            } catch (Exception e) {
-                return Mono.<RepoWriter.Result>error(new IllegalStateException(e));
-            }
-            return writer.propose(pagesAt(domain), Map.of(SHELL_OPTIONS, text), List.of(),
-                    "Update shell options for " + domain,
-                    "Edited from the admin console: public greeter " + (publicGreeter ? "on" : "off")
-                            + ", menu position " + placement + ", home app " + h + " for " + domain
-                            + ". Review the diff, then merge to publish.");
-        });
+        return homeNow.flatMap(h -> writeShellOptions(domain, publicGreeter, placement, h));
+    }
+
+    private Mono<RepoWriter.Result> writeShellOptions(String domain, boolean publicGreeter, String placement,
+                                                      String homeApp) {
+        Map<String, Object> opts = new LinkedHashMap<>();
+        opts.put("publicGreeter", publicGreeter);
+        opts.put("menuPlacement", placement);
+        opts.put("homeApp", homeApp);
+        String text;
+        try {
+            text = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(opts) + "\n";
+        } catch (Exception e) {
+            return Mono.error(new IllegalStateException(e));
+        }
+        return writer.propose(pagesAt(domain), Map.of(SHELL_OPTIONS, text), List.of(),
+                "Update shell options for " + domain,
+                "Edited from the admin console: public greeter " + (publicGreeter ? "on" : "off")
+                        + ", menu position " + placement + ", home app " + homeApp + " for " + domain
+                        + ". Review the diff, then merge to publish.");
     }
 
     // ---- app attributes ------------------------------------------------------------------
