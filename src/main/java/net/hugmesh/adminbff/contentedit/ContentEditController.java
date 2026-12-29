@@ -41,7 +41,7 @@ public class ContentEditController {
         }
     }
 
-    public record ShellOptionsRequest(Boolean publicGreeter, String menuPlacement) {}
+    public record ShellOptionsRequest(Boolean publicGreeter, String menuPlacement, String homeApp) {}
 
     public record AttributesRequest(@NotNull Map<String, Object> values) {
 
@@ -83,7 +83,7 @@ public class ContentEditController {
     }
 
     @PreAuthorize("hasRole('SUPERADMIN')")
-    @Operation(summary = "A domain's shell options (public greeter, menu position)", operationId = "domainShellOptionsGet")
+    @Operation(summary = "A domain's shell options (public greeter, menu position, home app place)", operationId = "domainShellOptionsGet")
     @GetMapping("/domains/{domain}/shell-options")
     public Mono<Map<String, Object>> shellOptions(@PathVariable String domain) {
         return service.shellOptions(domain).map(o -> {
@@ -91,6 +91,7 @@ public class ContentEditController {
             out.put("domain", domain);
             out.putAll(o);
             out.put("menuPlacements", ContentEditService.MENU_PLACEMENTS);
+            out.put("homeAppPlacements", ContentEditService.HOME_APP_PLACEMENTS);
             out.put("mode", service.mode());
             return out;
         });
@@ -100,7 +101,8 @@ public class ContentEditController {
     @Operation(summary = "Propose a domain's shell options", operationId = "domainShellOptionsPut")
     @PutMapping("/domains/{domain}/shell-options")
     public Mono<Map<String, Object>> putShellOptions(@PathVariable String domain, @RequestBody ShellOptionsRequest body) {
-        return service.proposeShellOptions(domain, Boolean.TRUE.equals(body.publicGreeter()), body.menuPlacement())
+        return service.proposeShellOptions(domain, Boolean.TRUE.equals(body.publicGreeter()), body.menuPlacement(),
+                        body.homeApp())
                 .map(ContentEditController::change);
     }
 

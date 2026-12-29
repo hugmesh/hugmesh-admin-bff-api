@@ -1351,7 +1351,7 @@
     "/bff/admin/domains/{domain}/shell-options" : {
       "get" : {
         "tags" : [ "content-edit-controller" ],
-        "summary" : "A domain's shell options (public greeter, menu position)",
+        "summary" : "A domain's shell options (public greeter, menu position, home app place)",
         "operationId" : "domainShellOptionsGet",
         "parameters" : [ {
           "name" : "domain",
@@ -12794,6 +12794,9 @@
             "type" : "boolean"
           },
           "menuPlacement" : {
+            "type" : "string"
+          },
+          "homeApp" : {
             "type" : "string"
           }
         }

@@ -133,4 +133,40 @@ class ContentEditServiceTest {
                 .isInstanceOf(ApiException.class);
         assertThat(mem.lastFiles).isNull();
     }
+
+    @Test
+    void theHomeAppPlaceDefaultsToTheProfileMenuAndReadsBack() {
+        assertThat(svc.shellOptions("blog.example").block()).containsEntry("homeApp", "profile");
+        mem.files.put("assets/shell-options.json", "{\"homeApp\":\"menu\"}");
+        assertThat(svc.shellOptions("blog.example").block()).containsEntry("homeApp", "menu");
+        mem.files.put("assets/shell-options.json", "{\"homeApp\":\"hidden\"}");
+        assertThat(svc.shellOptions("blog.example").block()).containsEntry("homeApp", "hidden");
+        mem.files.put("assets/shell-options.json", "{\"homeApp\":\"sideways\"}");
+        assertThat(svc.shellOptions("blog.example").block()).containsEntry("homeApp", "profile");
+    }
+
+    @Test
+    void theHomeAppPlaceIsWrittenWithTheOtherOptions() {
+        svc.proposeShellOptions("blog.example", false, "top", "Hidden").block();
+        assertThat(mem.lastFiles.get("assets/shell-options.json"))
+                .contains("\"publicGreeter\" : false").contains("\"menuPlacement\" : \"top\"")
+                .contains("\"homeApp\" : \"hidden\"");
+    }
+
+    @Test
+    void noHomeAppPlaceKeepsTheStoredOne() {
+        mem.files.put("assets/shell-options.json", "{\"homeApp\":\"menu\"}");
+        svc.proposeShellOptions("blog.example", true, "left", null).block();
+        assertThat(mem.lastFiles.get("assets/shell-options.json")).contains("\"homeApp\" : \"menu\"");
+        mem.files.remove("assets/shell-options.json");
+        svc.proposeShellOptions("blog.example", true, "left").block();
+        assertThat(mem.lastFiles.get("assets/shell-options.json")).contains("\"homeApp\" : \"profile\"");
+    }
+
+    @Test
+    void anUnknownHomeAppPlaceIsRefusedBeforeTheWriter() {
+        assertThatThrownBy(() -> svc.proposeShellOptions("blog.example", false, "top", "sidebar").block())
+                .isInstanceOf(ApiException.class).hasMessageContaining("home app");
+        assertThat(mem.lastFiles).isNull();
+    }
 }
