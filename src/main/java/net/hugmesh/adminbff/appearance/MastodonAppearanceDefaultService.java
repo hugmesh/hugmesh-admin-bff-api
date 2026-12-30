@@ -73,7 +73,21 @@ public class MastodonAppearanceDefaultService {
      *  default configured for this brand yet. */
     public Mono<Map<String, Object>> get(String domain) {
         String dom = requireDomain(domain);
-        return repo.findAll(dom).map(MastodonAppearanceDefaultService::typed);
+        return repo.findAll(dom).map(MastodonAppearanceDefaultService::ownRows)
+                .map(MastodonAppearanceDefaultService::typed);
+    }
+
+    /** The table also holds other remotes' defaults under a dotted prefix (Matrix's are
+     *  {@code matrix.<field>}, see {@link MatrixAppearanceDefaultService}); Mastodon's own
+     *  fields have no dot, so a dotted key is never served as a Mastodon field. */
+    private static Map<String, String> ownRows(Map<String, String> stored) {
+        Map<String, String> out = new LinkedHashMap<>();
+        stored.forEach((k, v) -> {
+            if (k.indexOf('.') < 0) {
+                out.put(k, v);
+            }
+        });
+        return out;
     }
 
     /**
@@ -101,13 +115,15 @@ public class MastodonAppearanceDefaultService {
         return Flux.merge(upserts).then(get(dom));
     }
 
-    private static Map<String, Object> typed(Map<String, String> stored) {
+    static Map<String, Object> typed(Map<String, String> stored) {
         Map<String, Object> out = new LinkedHashMap<>();
         stored.forEach((k, v) -> out.put(k, BOOLEAN_KEYS.contains(k) ? Boolean.valueOf(v) : v));
         return out;
     }
 
-    private static String normalizeValue(String key, Object rawValue) {
+    /** Validate one field's value against the shared appearance vocabulary (also used by
+     *  {@link MatrixAppearanceDefaultService} for the fields both remotes share). */
+    static String normalizeValue(String key, Object rawValue) {
         if (rawValue == null) {
             throw ApiException.badRequest(key + " must not be null");
         }
@@ -144,7 +160,7 @@ public class MastodonAppearanceDefaultService {
         return list;
     }
 
-    private static String requireDomain(String domain) {
+    static String requireDomain(String domain) {
         if (domain == null || domain.isBlank()) {
             throw ApiException.unauthorized("missing resolvable tenant domain");
         }
