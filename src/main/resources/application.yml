@@ -385,6 +385,16 @@ imagegen:
     superdomain-suffix: "${IMAGEGEN_MESH_SUPERDOMAIN_SUFFIX:internal}"
 
 app:
+  # ── Offline wiki controls (hugmesh-generator#1607) ─────────────────────────────
+  # The admin console's wiki page calls wiki-bff's /bff/wiki/admin/offline/** through
+  # WikiOfflineClient, with the admin's own token. wiki-bff runs client-auth=need, so the
+  # leg rides the outbound mTLS client (hugmesh.mtls.client.*). OFF by default (a mesh
+  # without the wiki): every call then answers 404 wiki_not_installed and the console
+  # hides the page. The generator sets APP_WIKI_OFFLINE_ENABLED=true where wiki-bff runs.
+  wiki-offline:
+    enabled: "${APP_WIKI_OFFLINE_ENABLED:false}"
+    base-url: "${APP_WIKI_OFFLINE_BASE_URL:https://hugmesh-wiki-bff-api.hugmesh-backend.svc.cluster.local:8080}"
+    timeout-ms: "${APP_WIKI_OFFLINE_TIMEOUT_MS:10000}"
   # Bootstrap for default service roles for new members (Studio sets MEMBER_DEFAULT_ROLES=forum,matrix).
   # Empty = off. Only fills an EMPTY policy; see MemberDefaultRolesSeeder.
   member-defaults:
