@@ -10357,6 +10357,101 @@
         }
       }
     },
+    "/bff/admin/network/vpn" : {
+      "get" : {
+        "tags" : [ "network-controller" ],
+        "summary" : "Network VPN view",
+        "operationId" : "networkVpn",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Vpn"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/network/tor" : {
+      "get" : {
+        "tags" : [ "network-controller" ],
+        "summary" : "Network Tor view",
+        "operationId" : "networkTor",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Tor"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/network/pipes" : {
+      "get" : {
+        "tags" : [ "network-controller" ],
+        "summary" : "Network service pipes view",
+        "operationId" : "networkPipes",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Pending"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/network/overview" : {
+      "get" : {
+        "tags" : [ "network-controller" ],
+        "summary" : "Network overview",
+        "operationId" : "networkOverview",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Overview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/network/local" : {
+      "get" : {
+        "tags" : [ "network-controller" ],
+        "summary" : "Network local view",
+        "operationId" : "networkLocal",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Pending"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/mfa/role-policy" : {
       "get" : {
         "tags" : [ "role-mfa-policy-controller" ],
@@ -13062,6 +13157,33 @@
             "maxLength" : 16,
             "minLength" : 0,
             "type" : "string"
+          },
+          "tunnel" : {
+            "$ref" : "#/components/schemas/VpnTunnelStats"
+          }
+        }
+      },
+      "VpnTunnelStats" : {
+        "type" : "object",
+        "properties" : {
+          "interfaceName" : {
+            "pattern" : "^[a-zA-Z0-9_.-]{1,15}$",
+            "type" : "string"
+          },
+          "up" : {
+            "type" : "boolean"
+          },
+          "lastHandshake" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rxBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "txBytes" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -14379,6 +14501,25 @@
           }
         }
       },
+      "TorHealthReport" : {
+        "type" : "object",
+        "properties" : {
+          "socksUp" : {
+            "type" : "boolean"
+          },
+          "checkedAt" : {
+            "maxLength" : 32,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "onions" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "TorOnionReportRequest" : {
         "required" : [ "machineKeyFp" ],
         "type" : "object",
@@ -14398,6 +14539,9 @@
             "additionalProperties" : {
               "type" : "string"
             }
+          },
+          "health" : {
+            "$ref" : "#/components/schemas/TorHealthReport"
           }
         }
       },
@@ -17744,6 +17888,282 @@
             "type" : "array",
             "items" : {
               "type" : "string"
+            }
+          }
+        }
+      },
+      "Peer" : {
+        "type" : "object",
+        "properties" : {
+          "hostname" : {
+            "type" : "string"
+          },
+          "domain" : {
+            "type" : "string"
+          },
+          "registered" : {
+            "type" : "boolean"
+          },
+          "online" : {
+            "type" : "boolean"
+          },
+          "lastSeen" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiry" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "addresses" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "SourcePeer" : {
+        "type" : "object",
+        "properties" : {
+          "connected" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Peer"
+            }
+          }
+        }
+      },
+      "SourceTunnel" : {
+        "type" : "object",
+        "properties" : {
+          "connected" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Tunnel"
+            }
+          }
+        }
+      },
+      "Tunnel" : {
+        "type" : "object",
+        "properties" : {
+          "hostname" : {
+            "type" : "string"
+          },
+          "domain" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "outcome" : {
+            "type" : "string"
+          },
+          "interfaceName" : {
+            "type" : "string"
+          },
+          "lastHandshakeAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "rxBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "txBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "Vpn" : {
+        "type" : "object",
+        "properties" : {
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "headscale" : {
+            "$ref" : "#/components/schemas/SourcePeer"
+          },
+          "tunnels" : {
+            "$ref" : "#/components/schemas/SourceTunnel"
+          }
+        }
+      },
+      "Onion" : {
+        "type" : "object",
+        "properties" : {
+          "hostname" : {
+            "type" : "string"
+          },
+          "domain" : {
+            "type" : "string"
+          },
+          "primary" : {
+            "type" : "boolean"
+          },
+          "onion" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "SourceOnion" : {
+        "type" : "object",
+        "properties" : {
+          "connected" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Onion"
+            }
+          }
+        }
+      },
+      "SourceTorClient" : {
+        "type" : "object",
+        "properties" : {
+          "connected" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TorClient"
+            }
+          }
+        }
+      },
+      "Tor" : {
+        "type" : "object",
+        "properties" : {
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "onions" : {
+            "$ref" : "#/components/schemas/SourceOnion"
+          },
+          "clients" : {
+            "$ref" : "#/components/schemas/SourceTorClient"
+          }
+        }
+      },
+      "TorClient" : {
+        "type" : "object",
+        "properties" : {
+          "hostname" : {
+            "type" : "string"
+          },
+          "socksUp" : {
+            "type" : "boolean"
+          },
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "Pending" : {
+        "type" : "object",
+        "properties" : {
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "source" : {
+            "$ref" : "#/components/schemas/SourceObject"
+          }
+        }
+      },
+      "SourceObject" : {
+        "type" : "object",
+        "properties" : {
+          "connected" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object"
+            }
+          }
+        }
+      },
+      "Link" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "lastCheckedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "Overview" : {
+        "type" : "object",
+        "properties" : {
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "links" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Link"
             }
           }
         }
