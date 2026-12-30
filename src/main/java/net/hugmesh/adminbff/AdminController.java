@@ -156,39 +156,9 @@ public class AdminController {
         return PrincipalDomain.of(auth, domainRegistry);
     }
 
-    /**
-     * The scope of the admin-managed allowlist (its read, its invite stamp and its revoke).
-     * This is {@link #scope} except for one case: an acting admin with no domain at all
-     * ({@link PrincipalDomain#NO_DOMAIN}, e.g. a native-login admin, whose session is not a
-     * Casdoor JWT) uses {@link RegistrationDomainResolver#fallback()} instead.
-     *
-     * <p><b>Why (hugmesh-admin-bff-api#111).</b> The register gate reads invites in
-     * {@code fallback()} when nothing names a brand (an untokened {@code POST /bff/register/**},
-     * or user-bff's {@code GET /bff/internal/allowlist/**} without {@code domain}). On an
-     * unconfigured or single-brand install that is a real brand ({@code "default"}, or the only
-     * brand), but a domainless admin's invite was stamped {@code NO_DOMAIN}, so the gate never
-     * found it, and the console listed only those unredeemable rows while hiding the seeded
-     * {@code "default"} ones. Using the same {@code fallback()} on both sides makes them agree.
-     *
-     * <p><b>Why it is not wider.</b> On a multi-brand mesh with no pin, {@code fallback()} is
-     * itself {@code NO_DOMAIN}, so this changes nothing there: the stamp stays the sentinel and
-     * the gate refuses it (see {@link RegistrationDomainResolver#admitsNoInvite}). An admin
-     * whose JWT resolves to a brand keeps that brand. {@link #scope} and
-     * {@link PrincipalDomain#of} are deliberately untouched: every other surface in this
-     * controller relies on {@code NO_DOMAIN} matching nothing.
-     */
+    /** The scope of the admin-managed allowlist: {@link RegistrationDomainResolver#forActingAdmin}. */
     private PrincipalDomain allowlistScope(Authentication auth) {
-        PrincipalDomain principal = scope(auth);
-        if (!PrincipalDomain.NO_DOMAIN.equals(principal.domain())) {
-            return principal;
-        }
-        String fallback = registrationDomains.fallback();
-        if (PrincipalDomain.NO_DOMAIN.equals(fallback)) {
-            return principal;
-        }
-        return principal.superadmin()
-                ? PrincipalDomain.superadminFor(fallback)
-                : PrincipalDomain.forDomain(fallback);
+        return registrationDomains.forActingAdmin(auth);
     }
 
     // ── Admin-managed Gmail/Discord allowlist ──────────────────────────

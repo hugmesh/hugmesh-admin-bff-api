@@ -167,6 +167,12 @@ homeserver:
 # above: that block is the REVERSIBLE access-suspension seam, and arming it must never arm this
 # verb (tuwunel has no re-activate). Env names are distinct from mod-bff-api's
 # MATRIX_ADMIN_ENABLED so one variable can never arm both services. SHIPS DARK.
+# The Discord bridge's admin API (hugmesh-discord-bridge), for inviting a Discord server's members. Both blank
+# (the default) = this mesh has no bridge. The token comes from a secret; NEVER inline.
+discord-bridge:
+  base-url: "${DISCORD_BRIDGE_BASE_URL:}"
+  admin-token: "${DISCORD_BRIDGE_ADMIN_TOKEN:}"
+
 matrix-admin:
   enabled: "${MATRIX_ADMIN_DEACTIVATE_ENABLED:false}"
   base-url: "${MATRIX_ADMIN_DEACTIVATE_BASE_URL:http://tuwunel.hugmesh-backend.svc.cluster.local:8008}"
