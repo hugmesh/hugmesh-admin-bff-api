@@ -123,6 +123,7 @@ class NodeExportInternalMirrorTest {
     // egress vpn
     @MockitoBean EgressVpnService vpn;
     @MockitoBean VpnExportService vpnExport;
+    @MockitoBean net.hugmesh.adminbff.network.NetworkReportService network;
     // go-live
     @MockitoBean GoLiveService goLive;
     @MockitoBean GoLiveExportService goLiveExport;
@@ -138,6 +139,9 @@ class NodeExportInternalMirrorTest {
     @BeforeEach
     void setUp() {
         web = WebTestClient.bindToApplicationContext(context).apply(springSecurity()).build();
+        org.mockito.Mockito.when(network.recordVpn(org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(reactor.core.publisher.Mono.empty());
         // Every stub derives its ENTIRE output from its arguments (and which method was called),
         // so two routes return equal bytes only if they called the same method with the same
         // values. A constant stub would make the byte comparison vacuous.

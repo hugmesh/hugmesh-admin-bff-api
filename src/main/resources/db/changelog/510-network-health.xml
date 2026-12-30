@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!--
+      510: what the nodes say about their live links, for the admin Network page
+      (hugmesh-generator#1575). TELEMETRY only, like tor_node_report: nothing reads these
+      tables to decide access. One row per reporting fingerprint; each report REPLACES it.
+
+        tor_node_health  — the node's Tor client (its SOCKS port answered) and, per onion it
+                           exports, whether a request to that onion over Tor got an answer
+                           (one '<key> up|down' line each; key '@primary' or a domain slug).
+        vpn_node_report  — the egress VPN agent's outcome (applied / failed / degraded) and
+                           the tunnel's own counters: up, last handshake, bytes in and out.
+
+      The GRANTs are gated on dbms=postgresql (the tests also run on H2). Additive; appended LAST.
+    -->
+    <changeSet id="510-tor-node-health" author="hugmesh">
+        <comment>Node-reported Tor client and onion reachability (telemetry).</comment>
+        <createTable tableName="tor_node_health">
+            <column name="machine_key_fp" type="varchar(128)">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_tor_node_health"/>
+            </column>
+            <column name="socks_up" type="boolean"/>
+            <column name="onion_checks" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <!-- When the NODE ran the checks (its clock); NULL if it sent none. -->
+            <column name="checked_at" type="timestamp with time zone"/>
+            <column name="reported_at" type="timestamp with time zone" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="510-vpn-node-report" author="hugmesh">
+        <comment>Node-reported egress VPN outcome and tunnel counters (telemetry).</comment>
+        <createTable tableName="vpn_node_report">
+            <column name="machine_key_fp" type="varchar(128)">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_vpn_node_report"/>
+            </column>
+            <column name="state" type="varchar(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="iface" type="varchar(32)"/>
+            <column name="tunnel_up" type="boolean"/>
+            <column name="last_handshake_at" type="timestamp with time zone"/>
+            <column name="rx_bytes" type="bigint"/>
+            <column name="tx_bytes" type="bigint"/>
+            <column name="reported_at" type="timestamp with time zone" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="510-network-health-grant" author="hugmesh">
+        <preConditions onFail="MARK_RAN" onError="MARK_RAN">
+            <dbms type="postgresql"/>
+        </preConditions>
+        <comment>App role privileges (PG only).</comment>
+        <sql>GRANT SELECT, INSERT, UPDATE ON tor_node_health TO adminbff_app</sql>
+        <sql>GRANT SELECT, INSERT, UPDATE ON vpn_node_report TO adminbff_app</sql>
+        <rollback>
+            <sql>REVOKE SELECT, INSERT, UPDATE ON tor_node_health FROM adminbff_app</sql>
+            <sql>REVOKE SELECT, INSERT, UPDATE ON vpn_node_report FROM adminbff_app</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

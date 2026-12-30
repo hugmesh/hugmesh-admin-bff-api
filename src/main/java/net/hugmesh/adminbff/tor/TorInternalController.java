@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
+import net.hugmesh.adminbff.network.NetworkReportService;
 import net.hugmesh.adminbff.nodereport.NodeReportBindingGuard;
 import net.hugmesh.adminbff.web.dto.TorOnionReportRequest;
 
@@ -48,10 +49,13 @@ public class TorInternalController {
 
     private final TorNodeService nodes;
     private final NodeReportBindingGuard reportClients;
+    private final NetworkReportService network;
 
-    public TorInternalController(TorNodeService nodes, NodeReportBindingGuard reportClients) {
+    public TorInternalController(TorNodeService nodes, NodeReportBindingGuard reportClients,
+                                 NetworkReportService network) {
         this.nodes = nodes;
         this.reportClients = reportClients;
+        this.network = network;
     }
 
     @Operation(summary = "Report node onions", operationId = "torInternalReportOnions")
@@ -60,6 +64,9 @@ public class TorInternalController {
         // A per-device report client (#748) may speak only for the node it is bound to.
         return reportClients.admit(body.machineKeyFp())
                 .then(Mono.defer(() -> nodes.report(body.machineKeyFp(), body.primary(), body.domains())))
+                // The optional health part (hugmesh-generator#1575) is best-effort: it is stored
+                // only after the onions were, and it never fails the report.
+                .flatMap(r -> network.recordTor(body.machineKeyFp(), body.health()).thenReturn(r))
                 .doOnNext(r -> log.info("[tor] onion report fp={} primary={} domains={} count={}",
                         r.machineKeyFp(), r.primaryOnion() != null, r.domainOnions().keySet(),
                         r.reportCount()))

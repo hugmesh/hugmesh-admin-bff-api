@@ -74,4 +74,60 @@ class HeadscaleNodesClientTest {
         assertThat(client("nodeKey").parse("not json at all")).isEmpty();
         assertThat(client("nodeKey").parse("")).isEmpty();
     }
+
+    // ── listPeers / parsePeers (hugmesh-generator#1575) ─────────────────────────
+
+    @Test
+    void parsePeers_camelCase_rfc3339_readsLiveState() {
+        String json = "[{\"nodeKey\":\"nodekey:BBB\",\"givenName\":\"node-1\",\"online\":true,"
+                + "\"lastSeen\":\"2026-12-30T11:59:00Z\",\"expiry\":\"0001-01-01T00:00:00Z\","
+                + "\"ipAddresses\":[\"100.64.0.1\",\"fd7a::1\"]}]";
+        HeadscalePeers peers = client(RegistryHeadscaleProperties.DEFAULT_FP_FIELD).parsePeers(json);
+        assertThat(peers.answered()).isTrue();
+        assertThat(peers.peers()).hasSize(1);
+        HeadscalePeer p = peers.peers().get(0);
+        assertThat(p.machineKeyFp()).isEqualTo("nodekey:BBB");
+        assertThat(p.hostname()).isEqualTo("node-1");
+        assertThat(p.online()).isTrue();
+        assertThat(p.lastSeen()).isEqualTo(java.time.Instant.parse("2026-12-30T11:59:00Z"));
+        // headscale's zero time means "no expiry"
+        assertThat(p.expiry()).isNull();
+        assertThat(p.addresses()).containsExactly("100.64.0.1", "fd7a::1");
+    }
+
+    @Test
+    void parsePeers_snakeCase_secondsObjects_envelope() {
+        String json = "{\"nodes\":[{\"node_key\":\"nodekey:CCC\",\"given_name\":\"node-2\",\"online\":false,"
+                + "\"last_seen\":{\"seconds\":1767095940},\"expiry\":{\"seconds\":1767182400},"
+                + "\"ip_addresses\":[\"100.64.0.2\"]}]}";
+        HeadscalePeer p = client(RegistryHeadscaleProperties.DEFAULT_FP_FIELD).parsePeers(json).peers().get(0);
+        assertThat(p.machineKeyFp()).isEqualTo("nodekey:CCC");
+        assertThat(p.hostname()).isEqualTo("node-2");
+        assertThat(p.online()).isFalse();
+        assertThat(p.lastSeen()).isEqualTo(java.time.Instant.ofEpochSecond(1767095940L));
+        assertThat(p.expiry()).isEqualTo(java.time.Instant.ofEpochSecond(1767182400L));
+        assertThat(p.addresses()).containsExactly("100.64.0.2");
+    }
+
+    @Test
+    void parsePeers_garbage_isNotConnected_notAnEmptyMesh() {
+        HeadscalePeers peers = client(RegistryHeadscaleProperties.DEFAULT_FP_FIELD).parsePeers("not json");
+        assertThat(peers.answered()).isFalse();
+        assertThat(peers.peers()).isEmpty();
+    }
+
+    @Test
+    void listPeers_disabled_isNotConnected_andNeverShellsOut() {
+        RegistryHeadscaleProperties p = new RegistryHeadscaleProperties();
+        p.setEnabled(false);
+        p.setBinary("/nonexistent/headscale-must-not-run");
+        HeadscalePeers peers = new HeadscaleNodesClient(p, mapper).listPeers().block();
+        assertThat(peers.answered()).isFalse();
+    }
+
+    @Test
+    void snake_turnsTheConfiguredFieldIntoHeadscalesOtherSpelling() {
+        assertThat(HeadscaleNodesClient.snake("nodeKey")).isEqualTo("node_key");
+        assertThat(HeadscaleNodesClient.snake("machineKey")).isEqualTo("machine_key");
+    }
 }

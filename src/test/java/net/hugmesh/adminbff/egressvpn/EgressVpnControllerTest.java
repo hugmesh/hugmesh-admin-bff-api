@@ -57,8 +57,10 @@ class EgressVpnControllerTest {
     @BeforeEach
     void setUpWebTestClient() {
         web = WebTestClient.bindToApplicationContext(context).apply(springSecurity()).build();
+        when(network.recordVpn(any(), any(), any())).thenReturn(Mono.empty());
     }
 
+    @MockitoBean net.hugmesh.adminbff.network.NetworkReportService network;
     @MockitoBean EgressVpnService vpn;
     @MockitoBean VpnExportService export;
     @MockitoBean ReactiveJwtDecoder jwtDecoder;
@@ -294,5 +296,43 @@ class EgressVpnControllerTest {
                 .contentType(MediaType.APPLICATION_JSON).bodyValue(IMPORT_BODY)
                 .exchange().expectStatus().isEqualTo(422)
                 .expectBody().jsonPath("$.error").isEqualTo("unrecognised VPN config");
+    }
+
+    // ── the optional tunnel counters (hugmesh-generator#1575) ───────────────────
+
+    @Test
+    void report_withTunnel_handsTheCountersOn_afterTheStateWasAccepted() {
+        when(vpn.reportNodeState(eq("fp-1"), eq("applied"))).thenReturn(Mono.just(1L));
+        asSuperadmin().put().uri("/bff/admin/egress-vpn/report")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"node\":\"fp-1\",\"state\":\"applied\",\"tunnel\":{\"interfaceName\":\"wg0\","
+                        + "\"up\":true,\"lastHandshake\":1767096000,\"rxBytes\":10,\"txBytes\":20}}")
+                .exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.updated").isEqualTo(1);
+        org.mockito.ArgumentCaptor<net.hugmesh.adminbff.web.dto.VpnTunnelStats> t =
+                org.mockito.ArgumentCaptor.forClass(net.hugmesh.adminbff.web.dto.VpnTunnelStats.class);
+        verify(network).recordVpn(eq("fp-1"), eq("applied"), t.capture());
+        org.assertj.core.api.Assertions.assertThat(t.getValue().interfaceName()).isEqualTo("wg0");
+        org.assertj.core.api.Assertions.assertThat(t.getValue().lastHandshake()).isEqualTo(1767096000L);
+    }
+
+    @Test
+    void report_badTunnelValue_is400_andNothingIsStored() {
+        asSuperadmin().put().uri("/bff/admin/egress-vpn/report")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"node\":\"fp-1\",\"state\":\"applied\",\"tunnel\":{\"interfaceName\":\"wg0; rm\","
+                        + "\"rxBytes\":-1}}")
+                .exchange().expectStatus().isBadRequest();
+        verify(vpn, never()).reportNodeState(anyString(), anyString());
+        verify(network, never()).recordVpn(any(), any(), any());
+    }
+
+    @Test
+    void report_asAdmin_isForbidden_andStoresNoCounters() {
+        asAdmin().put().uri("/bff/admin/egress-vpn/report")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"node\":\"fp-1\",\"state\":\"applied\",\"tunnel\":{\"up\":true}}")
+                .exchange().expectStatus().isForbidden();
+        verify(network, never()).recordVpn(any(), any(), any());
     }
 }

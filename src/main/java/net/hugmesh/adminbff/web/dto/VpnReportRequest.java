@@ -1,7 +1,9 @@
 package net.hugmesh.adminbff.web.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Body for {@code PUT /bff/admin/egress-vpn/report} — the node-level
@@ -16,6 +18,8 @@ import jakarta.validation.constraints.Size;
  *   <li>{@code state} — the outcome: {@code applied} / {@code failed} / {@code degraded}
  *       (the agent's report_state vocabulary; {@code pending} is a MUTATION reset, never a
  *       report). Out-of-vocabulary is a 422.</li>
+ *   <li>{@code tunnel} — optional (hugmesh-generator#1575): the tunnel's own counters
+ *       ({@link VpnTunnelStats}), stored for the admin Network page. Omitted by older agents.</li>
  * </ul>
  */
 public record VpnReportRequest(
@@ -25,5 +29,9 @@ public record VpnReportRequest(
 
         @NotBlank(message = "state is required")
         @Size(max = 16, message = "state is too long")
-        String state) {
+        String state,
+
+        @Valid
+        @Nullable
+        VpnTunnelStats tunnel) {
 }
