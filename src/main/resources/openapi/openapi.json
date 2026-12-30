@@ -12,6 +12,9 @@
     "name" : "Mastodon appearance default",
     "description" : "Read-only: the admin-configured platform-wide default appearance for the hugmesh-mastodon-ui remote (domain-scoped)."
   }, {
+    "name" : "Wiki offline",
+    "description" : "The offline wiki's snapshots: status, Rebuild now, schedule, retention, roll-back"
+  }, {
     "name" : "Matrix appearance default admin",
     "description" : "ADMIN-write-gated: set the default look for the hugmesh-matrix-ui remote (domain-scoped to the acting admin's own brand)."
   }, {
@@ -770,6 +773,41 @@
         "responses" : {
           "200" : {
             "description" : "OK"
+          }
+        }
+      }
+    },
+    "/bff/admin/wiki/offline/schedule" : {
+      "put" : {
+        "tags" : [ "Wiki offline" ],
+        "summary" : "Save the offline wiki's schedule and retention",
+        "operationId" : "wikiOfflineAdminSchedule",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -4475,6 +4513,75 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/DesktopInstallRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/wiki/offline/rollback" : {
+      "post" : {
+        "tags" : [ "Wiki offline" ],
+        "summary" : "Serve a kept offline wiki snapshot again",
+        "operationId" : "wikiOfflineAdminRollback",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/wiki/offline/rebuild" : {
+      "post" : {
+        "tags" : [ "Wiki offline" ],
+        "summary" : "Rebuild the offline wiki at the snapshot job's next run",
+        "operationId" : "wikiOfflineAdminRebuild",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : {
+                  "type" : "object"
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
                 }
               }
             }
@@ -9733,6 +9840,38 @@
         "tags" : [ "workload-admin-controller" ],
         "summary" : "Capability",
         "operationId" : "workloadAdminCapability",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/wiki/offline" : {
+      "get" : {
+        "tags" : [ "Wiki offline" ],
+        "summary" : "The offline wiki's status",
+        "operationId" : "wikiOfflineAdminStatus",
+        "parameters" : [ {
+          "name" : "targetDomain",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
