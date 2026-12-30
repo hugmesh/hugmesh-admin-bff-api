@@ -50,8 +50,10 @@ public class MastodonAppearanceDefaultService {
             THEME, ACCENT, APPEARANCE, LAYOUT, DENSITY, MEDIA_CORNERS, FONT, TEXT_SIZE,
             HIGH_CONTRAST, REDUCED_MOTION);
 
+    /** {@code hug-neon} is what the mastodon-ui panel sends since the rebrand; {@code snap-neon}
+     *  stays accepted so a default saved under the old name still validates. */
     private static final Set<String> THEME_VALUES =
-            Set.of("snap-neon", "pastel-rose", "pastel-sky", "pastel-mint", "mono");
+            Set.of("hug-neon", "snap-neon", "pastel-rose", "pastel-sky", "pastel-mint", "mono");
     private static final Set<String> ACCENT_VALUES =
             Set.of("neon", "rose", "lavender", "sky", "mint", "peach");
     private static final Set<String> APPEARANCE_VALUES = Set.of("auto", "light", "dark");

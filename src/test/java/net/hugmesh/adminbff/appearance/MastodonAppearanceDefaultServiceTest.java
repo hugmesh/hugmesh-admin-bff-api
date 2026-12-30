@@ -68,6 +68,16 @@ class MastodonAppearanceDefaultServiceTest {
         }
 
         @Test
+        void put_hugNeon_theThemeNameThePanelSends_isAccepted() {
+            // mastodon-ui's built-in default theme is 'hug-neon' (hugmesh-generator#1582):
+            // an admin saving it as everyone's default must not get a 400.
+            assertThat(service.put(Map.of("theme", "hug-neon"), "bs-hn", "admin@x").block())
+                    .containsEntry("theme", "hug-neon");
+            assertThat(service.put(Map.of("theme", "snap-neon"), "bs-sn", "admin@x").block())
+                    .containsEntry("theme", "snap-neon");
+        }
+
+        @Test
         void put_unknownField_isBadRequest() {
             assertThatThrownBy(() -> service.put(Map.of("wallpaper", "sunset"), "bs-4", "admin@x").block())
                     .isInstanceOf(ApiException.class)
