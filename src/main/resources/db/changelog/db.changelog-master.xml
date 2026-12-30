@@ -781,7 +781,4 @@
     <!-- 490: per-domain switch for member directory search (hugmesh-generator#1565, phase 1).
          No row = on. Additive; appended LAST. -->
     <include file="db/changelog/490-member-directory-discovery.xml"/>
-    <!-- 500: Discord servers whose members may join a domain (hugmesh-generator#1669). No row =
-         nobody. Additive; appended LAST. -->
-    <include file="db/changelog/500-discord-server-invite.xml"/>
 </databaseChangeLog>
