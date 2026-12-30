@@ -1,5 +1,6 @@
 package net.hugmesh.adminbff.web.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
@@ -22,6 +23,10 @@ import java.util.Map;
  * </ul>
  * The value rules (v3 onion, node slug, at most 64 domains) are checked by
  * {@code TorNodeService#report}; a violation is a 422.
+ *
+ * <p>{@code health} (hugmesh-generator#1575) is optional: the node's own Tor checks
+ * ({@link TorHealthReport}), shown on the admin Network page. A node agent without it still
+ * reports, and a BFF without it ignores the field.
  */
 public record TorOnionReportRequest(
         @NotBlank(message = "machineKeyFp is required")
@@ -34,5 +39,9 @@ public record TorOnionReportRequest(
 
         @Size(max = 64, message = "too many domain onions")
         @Nullable
-        Map<String, String> domains) {
+        Map<String, String> domains,
+
+        @Valid
+        @Nullable
+        TorHealthReport health) {
 }

@@ -52,8 +52,10 @@ class TorInternalControllerTest {
         // behaviour is NodeReportBindingGuardTest and NodeReportBindingEndpointsTest
         org.mockito.Mockito.when(reportClients.admit(org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(Mono.empty());
+        when(network.recordTor(anyString(), any())).thenReturn(Mono.empty());
     }
 
+    @MockitoBean net.hugmesh.adminbff.network.NetworkReportService network;
     @MockitoBean TorNodeService nodes;
     @MockitoBean net.hugmesh.adminbff.nodereport.NodeReportBindingGuard reportClients;
     @MockitoBean ReactiveJwtDecoder jwtDecoder;
@@ -108,5 +110,35 @@ class TorInternalControllerTest {
         web.post().uri("/bff/internal/tor/onions").contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("{\"machineKeyFp\":\"fp-1\",\"primary\":\"nope.onion\"}")
                 .exchange().expectStatus().isEqualTo(422);
+    }
+
+    // ── the optional health part (hugmesh-generator#1575) ───────────────────────
+
+    @Test
+    void report_withHealth_storesTheOnions_thenHandsTheHealthOn() {
+        when(nodes.report(eq("fp-1"), eq(A), eq(Map.of()))).thenReturn(Mono.just(
+                new TorNodeReport("fp-1", A, Map.of(), Instant.now(), Instant.now(), 1L)));
+        web.post().uri("/bff/internal/tor/onions").contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"machineKeyFp\":\"fp-1\",\"primary\":\"" + A + "\",\"domains\":{},"
+                        + "\"health\":{\"socksUp\":true,\"checkedAt\":\"2026-12-30T11:58:00Z\","
+                        + "\"onions\":{\"@primary\":\"up\"}}}")
+                .exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.accepted").isEqualTo(true);
+        org.mockito.ArgumentCaptor<net.hugmesh.adminbff.web.dto.TorHealthReport> health =
+                org.mockito.ArgumentCaptor.forClass(net.hugmesh.adminbff.web.dto.TorHealthReport.class);
+        verify(network).recordTor(eq("fp-1"), health.capture());
+        org.assertj.core.api.Assertions.assertThat(health.getValue().socksUp()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(health.getValue().onions()).containsEntry("@primary", "up");
+    }
+
+    @Test
+    void report_refusedOnions_neverStoreHealth() {
+        when(nodes.report(anyString(), any(), any()))
+                .thenReturn(Mono.error(ApiException.unprocessable("primary must be a Tor v3 onion hostname")));
+        web.post().uri("/bff/internal/tor/onions").contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"machineKeyFp\":\"fp-1\",\"primary\":\"nope\","
+                        + "\"health\":{\"socksUp\":true,\"onions\":{\"@primary\":\"up\"}}}")
+                .exchange().expectStatus().isEqualTo(422);
+        verify(network, never()).recordTor(anyString(), any());
     }
 }

@@ -784,4 +784,7 @@
     <!-- 500: Discord servers whose members may join a domain (hugmesh-generator#1669). No row =
          nobody. Additive; appended LAST. -->
     <include file="db/changelog/500-discord-server-invite.xml"/>
+    <!-- 510: node-reported Tor reachability and egress VPN tunnel counters for the admin
+         Network page (hugmesh-generator#1575). Telemetry only. Additive; appended LAST. -->
+    <include file="db/changelog/510-network-health.xml"/>
 </databaseChangeLog>

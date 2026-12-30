@@ -120,14 +120,24 @@ public class TorNodeService {
      * {@link #redactFor}; rows with nothing left to show are dropped.
      */
     public Flux<TorNodeView> list(PrincipalDomain scope) {
+        return listUnredacted()
+                .concatMap(v -> scope.superadmin()
+                        ? Mono.just(v)
+                        : Mono.justOrEmpty(redactFor(v, scope.domain())));
+    }
+
+    /**
+     * Every row with every field, for a caller that applies {@link #redactFor} itself before a
+     * non-SUPERADMIN sees anything: the admin Network page (hugmesh-generator#1575) needs each
+     * row's fingerprint to join the node's own Tor checks, then shows a domain ADMIN only what
+     * {@link #redactFor} leaves.
+     */
+    public Flux<TorNodeView> listUnredacted() {
         return Mono.zip(
                         reports.findByOrderByMachineKeyFpAsc().map(TorNodeReportRow::toDomain).collectList(),
                         configs.findByOrderByMachineKeyFpAsc().map(TorNodeConfigRow::toDomain).collectList(),
                         devices.listAll().collectList())
-                .flatMapMany(t -> Flux.fromIterable(join(t.getT1(), t.getT2(), t.getT3())))
-                .concatMap(v -> scope.superadmin()
-                        ? Mono.just(v)
-                        : Mono.justOrEmpty(redactFor(v, scope.domain())));
+                .flatMapMany(t -> Flux.fromIterable(join(t.getT1(), t.getT2(), t.getT3())));
     }
 
     /** Pure join of reports + configs + registry into views, sorted by fingerprint. */
@@ -172,7 +182,7 @@ public class TorNodeService {
      * serves their onion is still reporting, which they need to judge their own door, and it
      * says nothing about where the node is or how it routes (hugmesh-admin-bff-api#116 item 3).
      */
-    static TorNodeView redactFor(TorNodeView v, String domain) {
+    public static TorNodeView redactFor(TorNodeView v, String domain) {
         if (!v.registered() || domain == null || domain.isBlank()) {
             return null;
         }

@@ -16,6 +16,7 @@ import reactor.core.publisher.Mono;
 import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.security.PrincipalDomain;
 import net.hugmesh.commons.web.ApiException;
+import net.hugmesh.adminbff.network.NetworkReportService;
 import net.hugmesh.adminbff.web.dto.AssignVpnRequest;
 import net.hugmesh.adminbff.web.dto.ImportVpnConfigRequest;
 import net.hugmesh.adminbff.web.dto.VpnReportRequest;
@@ -56,11 +57,14 @@ public class EgressVpnController {
     private final EgressVpnService vpn;
     private final VpnExportService export;
     private final DomainRegistry domainRegistry;
+    private final NetworkReportService network;
 
-    public EgressVpnController(EgressVpnService vpn, VpnExportService export, DomainRegistry domainRegistry) {
+    public EgressVpnController(EgressVpnService vpn, VpnExportService export, DomainRegistry domainRegistry,
+                               NetworkReportService network) {
         this.vpn = vpn;
         this.export = export;
         this.domainRegistry = domainRegistry;
+        this.network = network;
     }
 
     private PrincipalDomain scope(Authentication auth) {
@@ -188,13 +192,16 @@ public class EgressVpnController {
      * {@code pending} (so the admin UI stops showing an assignment as forever-pending). SAME
      * auth story as the export it follows: SUPERADMIN-gated AND served only over the
      * in-cluster mTLS transport in the deployment. Fail-closed: an unknown fp is an accepted
-     * no-op ({@code updated:0} — a probe learns nothing); a bad state is a 422.
+     * no-op ({@code updated:0} — a probe learns nothing); a bad state is a 422. The optional
+     * {@code tunnel} counters (hugmesh-generator#1575) are stored for the admin Network page,
+     * best-effort and only for a registered node, after the state was accepted.
      */
     @PreAuthorize("hasRole('SUPERADMIN')")
     @Operation(summary = "Report node state", operationId = "egressVpnReport")
     @PutMapping("/report")
     public Mono<ResponseEntity<Map<String, Object>>> report(@Valid @RequestBody VpnReportRequest b) {
         return vpn.reportNodeState(b.node(), b.state())
+                .flatMap(n -> network.recordVpn(b.node(), b.state(), b.tunnel()).thenReturn(n))
                 .map(n -> ResponseEntity.ok(Map.<String, Object>of(
                         "accepted", Boolean.TRUE,
                         "updated", n)))
