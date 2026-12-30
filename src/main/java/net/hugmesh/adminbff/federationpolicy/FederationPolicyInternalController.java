@@ -25,7 +25,12 @@ public class FederationPolicyInternalController {
     public record Refused(@NotNull @Size(max = 260) String server, @NotNull @Size(max = 300) String reason) {}
 
     public record Report(@NotNull @Size(max = 10_000) List<@NotNull String> applied,
-                         @NotNull @Size(max = 10_000) List<@Valid Refused> refused) {}
+                         @NotNull @Size(max = 10_000) List<@Valid Refused> refused) {
+        public Report {   // a missing list stays null, for @NotNull to refuse; a null inside one is a 400 too
+            applied = applied == null ? null : List.copyOf(applied);
+            refused = refused == null ? null : List.copyOf(refused);
+        }
+    }
 
     private final FederationPolicyService service;
 

@@ -14,7 +14,7 @@ public class MatrixPendingFederationAdapter implements FederationAdapter {
 
     static final String FORBID = "forbid";
     static final String WHY = "Waiting for the chat server. A Kubernetes mesh applies this within about ten minutes, "
-            + "with a short chat restart; a Docker mesh does not apply it yet.";
+            + "with a short chat restart; a Docker mesh within about two minutes.";
     static final String NO_PORT = "Write the server name without a port.";
 
     @Override public FedService service() { return FedService.MATRIX; }
