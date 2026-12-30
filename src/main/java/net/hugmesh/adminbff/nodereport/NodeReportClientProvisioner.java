@@ -42,7 +42,7 @@ import reactor.core.scheduler.Schedulers;
  * {@code client_secret}, is still read.) On the build's COMPLETED ingest this class:
  * <ol>
  *   <li>creates the Casdoor application {@code node-report-<device id>} (client-credentials only)
- *       with that secret, its tokens naming {@code ROLE_NODE_REPORT}, unless it already exists; when it exists with another secret (the device
+ *       with that secret, unless it already exists; when it exists with another secret (the device
  *       was re-keyed: a new stick is a new secret), replaces only its secret;</li>
  *   <li>creates its machine account {@code svc-node-report-<device id>}, unless it exists;</li>
  *   <li>adds that account to {@code ROLE_NODE_REPORT}, the narrow role admin-bff admits on the
@@ -72,12 +72,6 @@ public class NodeReportClientProvisioner {
     static final java.util.regex.Pattern CLIENT_ID = java.util.regex.Pattern.compile("^node-report-[a-z0-9-]{1,64}$");
     static final String ACCOUNT_PREFIX = "svc-";
     static final String ROLE = "ROLE_NODE_REPORT";
-    /**
-     * The token names the role itself. Casdoor issues a client-credentials token for the application, so the
-     * account's role membership never reaches it (measured on 3.80.0, hugmesh-generator#748).
-     */
-    static final List<Map<String, String>> TOKEN_ROLES = List.of(
-            Map.of("name", "roles", "category", "Static Value", "value", ROLE, "type", "Array"));
     /** The secret's property in the Vault doc, and its file name in the per-device layout. */
     static final String SECRET_FILE = "client_secret";
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -348,32 +342,7 @@ public class NodeReportClientProvisioner {
             return Mono.error(new IllegalStateException("Casdoor already has an application named "
                     + client + " with another client id; it was left alone"));
         }
-        Mono<Void> role = TOKEN_ROLES.equals(app.get("tokenAttributes")) ? Mono.empty() : nameRole(client, app, secret);
-        return secret.equals(app.get("clientSecret")) ? role
-                : replaceSecret(client, app, secret).then(role);
-    }
-
-    /** What makes a token of this application carry {@link #ROLE}, and lets nobody else sign in for it. */
-    private static Map<String, Object> tokenShape() {
-        Map<String, Object> shape = new LinkedHashMap<>();
-        shape.put("grantTypes", List.of("client_credentials"));
-        shape.put("tokenFormat", "JWT-Custom");
-        shape.put("tokenFields", List.of("Id", "Name"));
-        shape.put("tokenAttributes", TOKEN_ROLES);
-        return shape;
-    }
-
-    /** An application from before {@link #TOKEN_ROLES}: write the token's shape, nothing else. */
-    private Mono<Void> nameRole(String client, Map<String, Object> app, String secret) {
-        Map<String, Object> body = new LinkedHashMap<>(app);
-        body.put("clientSecret", secret);
-        body.putAll(tokenShape());
-        log.info("[node-report] the tokens of client {} carried no role; setting {}", client, ROLE);
-        return http.post().uri(u -> u.path("/api/update-application")
-                        .queryParam("id", APP_OWNER + "/" + client)
-                        .queryParam("columns", String.join(",", tokenShape().keySet())).build())
-                .bodyValue(body).retrieve().bodyToMono(Map.class)
-                .flatMap(r -> requireOk("update-application", r));
+        return secret.equals(app.get("clientSecret")) ? Mono.empty() : replaceSecret(client, app, secret);
     }
 
     /**
@@ -401,11 +370,12 @@ public class NodeReportClientProvisioner {
         app.put("organization", organization);
         app.put("clientId", client);
         app.put("clientSecret", secret);
-        app.putAll(tokenShape());
+        app.put("grantTypes", List.of("client_credentials"));
         app.put("redirectUris", List.of());
         app.put("enablePassword", false);
         app.put("enableSignUp", false);
         app.put("expireInHours", 1);
+        app.put("tokenFormat", "JWT");
         app.put("tokenSigningMethod", "RS256");
         return http.post().uri("/api/add-application").bodyValue(app).retrieve().bodyToMono(Map.class)
                 .flatMap(r -> requireOk("add-application", r));

@@ -60,8 +60,7 @@ class NodeReportClientReconcilerTest {
                     String stored = casdoorApps.get(name);
                     answer = stored == null ? Map.of("status", "ok")
                             : Map.of("status", "ok", "data", Map.of("name", name, "clientId", name,
-                                    "organization", "hugmesh", "clientSecret", stored,
-                                    "tokenAttributes", NodeReportClientProvisioner.TOKEN_ROLES));
+                                    "organization", "hugmesh", "clientSecret", stored));
                 } else if (path.equals("/api/add-application") || path.equals("/api/update-application")) {
                     String name = String.valueOf(body.get("name"));
                     String secret = String.valueOf(body.get("clientSecret"));
