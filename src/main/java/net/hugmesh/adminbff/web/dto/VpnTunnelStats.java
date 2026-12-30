@@ -7,12 +7,13 @@ import org.jspecify.annotations.Nullable;
 /**
  * The optional {@code tunnel} part of {@code PUT /bff/admin/egress-vpn/report}
  * (hugmesh-generator#1575): the tunnel's own counters as the node reads them
- * ({@code wg show <if> dump}). Telemetry only.
+ * (sysfs {@code /sys/class/net/<if>/statistics}). Telemetry only.
  *
  * <ul>
  *   <li>{@code interfaceName} — the tunnel interface, e.g. {@code wg0}.</li>
  *   <li>{@code up} — the interface exists and is up.</li>
- *   <li>{@code lastHandshake} — the latest handshake, Unix seconds; 0 or absent = never.</li>
+ *   <li>{@code lastHandshake} — the latest handshake, Unix seconds; 0 or absent = never or not
+ *       read (today's agent reads sysfs counters only and leaves it out).</li>
  *   <li>{@code rxBytes} / {@code txBytes} — bytes received / sent over the tunnel.</li>
  * </ul>
  */

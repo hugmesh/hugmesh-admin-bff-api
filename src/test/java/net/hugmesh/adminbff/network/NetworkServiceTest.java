@@ -120,6 +120,10 @@ class NetworkServiceTest {
                 d, NOW);
         assertThat(old.state()).isEqualTo(NetworkViews.UP);
         assertThat(old.label()).isEqualTo("Applied");
+        // today's agent sends counters without a handshake: up, not "no handshake"
+        Tunnel sysfs = NetworkService.tunnel(tunnel("fp-b", "applied", true, null, NOW), d, NOW);
+        assertThat(sysfs.state()).isEqualTo(NetworkViews.UP);
+        assertThat(sysfs.label()).isEqualTo("Up");
     }
 
     // ── Tor ────────────────────────────────────────────────────────────────────

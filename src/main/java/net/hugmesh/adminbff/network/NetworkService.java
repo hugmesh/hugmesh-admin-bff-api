@@ -140,8 +140,10 @@ public class NetworkService {
             state = NetworkViews.DEGRADED;
             label = "Degraded: the VPN agent reports a problem";
         } else if (r.lastHandshakeAt() == null) {
-            state = r.up() == null ? NetworkViews.UP : NetworkViews.DEGRADED;
-            label = r.up() == null ? "Applied" : "Up, no handshake yet";
+            // Today's agent reads the counters from sysfs and sends no handshake (it would need
+            // CAP_NET_ADMIN for `wg show`), so a missing handshake is no sign of trouble.
+            state = NetworkViews.UP;
+            label = r.up() == null ? "Applied" : "Up";
         } else if (r.lastHandshakeAt().isBefore(now.minus(HANDSHAKE_FRESH))) {
             state = NetworkViews.DEGRADED;
             label = "Up, no handshake for " + Duration.between(r.lastHandshakeAt(), now).toMinutes() + " min";
