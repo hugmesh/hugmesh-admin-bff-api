@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import net.hugmesh.commons.web.ApiException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -11,7 +12,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 /**
@@ -77,7 +77,7 @@ public class DiscordBridgeClient {
                 .bodyValue(Map.of("discord_channel_id", channelId, "text", message))
                 .exchangeToMono(r -> r.statusCode().is2xxSuccessful() ? r.releaseBody()
                         : r.bodyToMono(JSON).defaultIfEmpty(Map.of()).flatMap(body -> Mono.<Void>error(
-                                new ResponseStatusException(r.statusCode().value() == 422
+                                new ApiException(r.statusCode().value() == 422
                                         ? HttpStatus.UNPROCESSABLE_CONTENT : HttpStatus.BAD_GATEWAY,
                                         text(body.getOrDefault("error", "the Discord bridge refused the message"))))))
                 .timeout(TIMEOUT);

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.hugmesh.adminbff.support.TestDatabaseConfig;
 import net.hugmesh.commons.security.PrincipalDomain;
+import net.hugmesh.commons.web.ApiException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +18,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
-import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 /** The real table (Liquibase on H2) and the real client, against a stand-in for the bridge's HTTP answers. */
@@ -68,8 +68,8 @@ class DiscordServerInviteServiceTest {
     }
 
     private static void refused(HttpStatus status, Mono<?> call) {
-        assertThatThrownBy(call::block).isInstanceOfSatisfying(ResponseStatusException.class,
-                e -> assertThat(e.getStatusCode()).isEqualTo(status));
+        assertThatThrownBy(call::block).isInstanceOfSatisfying(ApiException.class,
+                e -> assertThat(e.status()).isEqualTo(status));
     }
 
     @Test

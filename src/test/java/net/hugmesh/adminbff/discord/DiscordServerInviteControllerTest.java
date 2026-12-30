@@ -14,12 +14,14 @@ import net.hugmesh.adminbff.account.RegistrationDomainResolver;
 import net.hugmesh.adminbff.config.SecurityConfig;
 import net.hugmesh.adminbff.usage.UsageService;
 import net.hugmesh.commons.security.DomainRegistry;
+import net.hugmesh.commons.web.ApiException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
@@ -68,6 +70,14 @@ class DiscordServerInviteControllerTest {
             as("USER", role).delete().uri(PATH + "/123").exchange().expectStatus().isForbidden();
         }
         verifyNoInteractions(service);
+    }
+
+    @Test
+    void the_reason_for_a_refusal_reaches_the_page() {
+        when(service.open(anyString(), anyString(), anyString()))
+                .thenReturn(Mono.error(new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "the bot is not in that Discord server")));
+        as("USER", "ADMIN").put().uri(PATH + "/123").exchange().expectStatus().isEqualTo(422)
+                .expectBody().jsonPath("$.error").isEqualTo("the bot is not in that Discord server");
     }
 
     @Test

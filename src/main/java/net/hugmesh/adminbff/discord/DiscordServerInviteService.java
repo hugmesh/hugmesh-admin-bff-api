@@ -10,11 +10,11 @@ import net.hugmesh.adminbff.discord.DiscordBridgeClient.Channel;
 import net.hugmesh.adminbff.discord.DiscordBridgeClient.Server;
 import net.hugmesh.adminbff.discord.DiscordBridgeClient.Servers;
 import net.hugmesh.adminbff.discord.DiscordServerInviteRepository.OpenServer;
+import net.hugmesh.commons.web.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -78,11 +78,11 @@ public class DiscordServerInviteService {
 
     public Mono<View> open(String domain, String serverId, String actor) {
         if (RegistrationDomainResolver.admitsNoInvite(domain)) {
-            return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT,
+            return Mono.error(new ApiException(HttpStatus.CONFLICT,
                     "your account belongs to no domain of this mesh, so there is nothing to invite people to"));
         }
         return withServer(serverId, s -> repo.openServers(domain).count().flatMap(n -> n >= MAX_OPEN
-                ? Mono.<Void>error(new ResponseStatusException(HttpStatus.CONFLICT,
+                ? Mono.<Void>error(new ApiException(HttpStatus.CONFLICT,
                         "at most " + MAX_OPEN + " Discord servers can be open; close one first"))
                 : repo.open(domain, s.id(), cut(s.name()), actor)))
                 .then(Mono.defer(() -> view(domain)));
@@ -95,11 +95,11 @@ public class DiscordServerInviteService {
     /** Post the join message in a channel of a server that is open for this domain. */
     public Mono<Void> announce(String domain, String serverId, String channelId, String message) {
         return repo.openServers(domain).any(o -> o.serverId().equals(serverId)).flatMap(open -> !open
-                ? Mono.<Void>error(new ResponseStatusException(HttpStatus.CONFLICT,
+                ? Mono.<Void>error(new ApiException(HttpStatus.CONFLICT,
                         "open this server first; until then its members cannot join"))
                 : withServer(serverId, s -> s.channels().stream().anyMatch(c -> c.id().equals(channelId))
                         ? bridge.post(channelId, message)
-                        : Mono.error(new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                        : Mono.error(new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
                                 "the bot cannot see that channel"))));
     }
 
@@ -121,14 +121,14 @@ public class DiscordServerInviteService {
 
     private Mono<Void> withServer(String serverId, Function<Server, Mono<Void>> then) {
         if (!bridge.configured()) {
-            return Mono.error(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+            return Mono.error(new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
                     "the Discord bridge is not set up on this mesh"));
         }
         return bridge.servers()
-                .onErrorMap(e -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "the Discord bridge could not be reached"))
+                .onErrorMap(e -> new ApiException(HttpStatus.BAD_GATEWAY, "the Discord bridge could not be reached"))
                 .map(Servers::servers).flatMapMany(Flux::fromIterable)
                 .filter(s -> s.id().equals(serverId)).next()
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                .switchIfEmpty(Mono.error(new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,
                         "the bot is not in that Discord server")))
                 .flatMap(then);
     }
