@@ -12,6 +12,9 @@
     "name" : "Mastodon appearance default",
     "description" : "Read-only: the admin-configured platform-wide default appearance for the hugmesh-mastodon-ui remote (domain-scoped)."
   }, {
+    "name" : "Matrix appearance default admin",
+    "description" : "ADMIN-write-gated: set the default look for the hugmesh-matrix-ui remote (domain-scoped to the acting admin's own brand)."
+  }, {
     "name" : "Mastodon appearance default admin",
     "description" : "ADMIN-write-gated: set the platform-wide default appearance for the hugmesh-mastodon-ui remote (domain-scoped to the acting admin's own brand)."
   }, {
@@ -1196,6 +1199,58 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/SetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/matrix/appearance-default" : {
+      "get" : {
+        "tags" : [ "Matrix appearance default admin" ],
+        "summary" : "My brand's matrix-ui appearance default.",
+        "operationId" : "matrixAppearanceDefaultGet",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "Matrix appearance default admin" ],
+        "summary" : "Set my brand's matrix-ui appearance default.",
+        "operationId" : "matrixAppearanceDefaultPut",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AppearanceDefaultUpdate"
               }
             }
           },
@@ -8881,6 +8936,46 @@
             "maxLength" : 36,
             "minLength" : 0,
             "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/internal/appearance-default/{remote}" : {
+      "get" : {
+        "tags" : [ "appearance-default-internal-controller" ],
+        "summary" : "A domain's look default for one remote",
+        "operationId" : "appearanceDefaultInternalGet",
+        "parameters" : [ {
+          "name" : "remote",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string",
+            "default" : ""
           }
         } ],
         "responses" : {
