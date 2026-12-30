@@ -112,6 +112,8 @@ class InternalSurfaceRoleMatrixTest {
                 arguments(HttpMethod.GET, "/bff/internal/accounts/acct-1/namespaces"),
                 arguments(HttpMethod.GET, "/bff/internal/allowlist/google/alice"),
                 arguments(HttpMethod.GET, "/bff/internal/discord-members/12345678901234567"),
+                arguments(HttpMethod.GET, "/bff/internal/federation-policy/matrix"),
+                arguments(HttpMethod.POST, "/bff/internal/federation-policy/matrix/report"),
                 arguments(HttpMethod.POST, "/bff/internal/sessions"),
                 arguments(HttpMethod.DELETE, "/bff/internal/sessions/bff_tok"),
                 arguments(HttpMethod.GET, "/bff/internal/sessions/acct-1"),
