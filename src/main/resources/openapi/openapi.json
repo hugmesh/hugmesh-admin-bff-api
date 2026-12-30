@@ -1789,6 +1789,60 @@
         }
       }
     },
+    "/bff/admin/discord-servers/{serverId}" : {
+      "put" : {
+        "tags" : [ "discord-server-invite-controller" ],
+        "summary" : "Let every member of a Discord server join",
+        "operationId" : "discordServersOpen",
+        "parameters" : [ {
+          "name" : "serverId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "[0-9]{1,20}",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/View"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "discord-server-invite-controller" ],
+        "summary" : "Stop inviting a Discord server's members",
+        "operationId" : "discordServersClose",
+        "parameters" : [ {
+          "name" : "serverId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "[0-9]{1,20}",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/View"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/cloud-backups/destinations" : {
       "get" : {
         "tags" : [ "backup-admin-controller" ],
@@ -6651,6 +6705,37 @@
         }
       }
     },
+    "/bff/admin/discord-servers/{serverId}/announce" : {
+      "post" : {
+        "tags" : [ "discord-server-invite-controller" ],
+        "summary" : "Post the join message in a Discord channel",
+        "operationId" : "discordServersAnnounce",
+        "parameters" : [ {
+          "name" : "serverId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "[0-9]{1,20}",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnnounceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/bff/admin/device-storage-pools/{deviceId}/pools" : {
       "post" : {
         "tags" : [ "storage-pool-controller" ],
@@ -8650,6 +8735,43 @@
           "schema" : {
             "maxLength" : 64,
             "minLength" : 0,
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/internal/discord-members/{userId}" : {
+      "get" : {
+        "tags" : [ "discord-member-invite-internal-controller" ],
+        "operationId" : "invited",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "[0-9]{17,20}",
+            "type" : "string"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
             "type" : "string"
           }
         } ],
@@ -10901,6 +11023,25 @@
         }
       }
     },
+    "/bff/admin/discord-servers" : {
+      "get" : {
+        "tags" : [ "discord-server-invite-controller" ],
+        "summary" : "Discord servers the bot is in, and which are open",
+        "operationId" : "discordServersGet",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/View"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/device-storage-pools" : {
       "get" : {
         "tags" : [ "storage-pool-controller" ],
@@ -13119,6 +13260,57 @@
         "properties" : {
           "enabled" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "Channel" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ServerView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "channels" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Channel"
+            }
+          },
+          "open" : {
+            "type" : "boolean"
+          },
+          "present" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "View" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string"
+          },
+          "inviteUrl" : {
+            "type" : "string"
+          },
+          "servers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ServerView"
+            }
           }
         }
       },
@@ -15620,6 +15812,22 @@
         "properties" : {
           "nsPrefix" : {
             "maxLength" : 64,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "AnnounceRequest" : {
+        "required" : [ "channelId", "text" ],
+        "type" : "object",
+        "properties" : {
+          "channelId" : {
+            "minLength" : 1,
+            "pattern" : "[0-9]{1,20}",
+            "type" : "string"
+          },
+          "text" : {
+            "maxLength" : 2000,
             "minLength" : 0,
             "type" : "string"
           }
