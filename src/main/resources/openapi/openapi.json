@@ -4058,27 +4058,6 @@
         }
       }
     },
-    "/bff/internal/federation-policy/matrix/report" : {
-      "post" : {
-        "tags" : [ "federation-policy-internal-controller" ],
-        "operationId" : "report",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/Report"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "204" : {
-            "description" : "No Content"
-          }
-        }
-      }
-    },
     "/bff/internal/domains/{clusterDomain}/reconcile-ack" : {
       "post" : {
         "tags" : [ "domain-registry-internal-controller" ],
@@ -8670,27 +8649,6 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/SignedGoLiveExport"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/bff/internal/federation-policy/matrix" : {
-      "get" : {
-        "tags" : [ "federation-policy-internal-controller" ],
-        "operationId" : "blocked",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/Server"
-                  }
                 }
               }
             }
@@ -14625,44 +14583,6 @@
           }
         }
       },
-      "Refused" : {
-        "required" : [ "reason", "server" ],
-        "type" : "object",
-        "properties" : {
-          "server" : {
-            "maxLength" : 260,
-            "minLength" : 0,
-            "type" : "string"
-          },
-          "reason" : {
-            "maxLength" : 300,
-            "minLength" : 0,
-            "type" : "string"
-          }
-        }
-      },
-      "Report" : {
-        "required" : [ "applied", "refused" ],
-        "type" : "object",
-        "properties" : {
-          "applied" : {
-            "maxItems" : 10000,
-            "minItems" : 0,
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "refused" : {
-            "maxItems" : 10000,
-            "minItems" : 0,
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Refused"
-            }
-          }
-        }
-      },
       "DomainReconcileAckRequest" : {
         "required" : [ "appsetRegistered", "generation" ],
         "type" : "object",
@@ -16867,14 +16787,6 @@
           },
           "signed" : {
             "type" : "boolean"
-          }
-        }
-      },
-      "Server" : {
-        "type" : "object",
-        "properties" : {
-          "server" : {
-            "type" : "string"
           }
         }
       },

@@ -136,7 +136,7 @@ public class FederationPolicyService {
 
     public Mono<Map<String, Object>> remove(FedService s, String actor, String kind, String domainRaw) {
         String domain = cleanDomain(domainRaw);
-        if (!s.removable(kind)) {
+        if (!s.kinds().contains(kind)) {
             return Mono.error(new InvalidException("'" + kind + "' is not a rule for " + s.id()));
         }
         return adapter(s).apply(kind, domain, false)
@@ -145,27 +145,6 @@ public class FederationPolicyService {
                     Mono<Void> persist = "failed".equals(o.status()) ? Mono.empty() : store.delete(s.id(), domain, kind);
                     return persist.then(record(actor, s, "remove", domain, kind, o)).thenReturn(result(domain, kind, o));
                 });
-    }
-
-    /** The Matrix servers the admins block, for the homeserver's sync job. */
-    public Mono<List<String>> matrixBlocked() {
-        return store.rules(FedService.MATRIX.id())
-                .filter(r -> MatrixPendingFederationAdapter.FORBID.equals(r.kind()) && !r.domain().contains(":"))
-                .map(FederationPolicyStore.Rule::domain).collectList();
-    }
-
-    /** What the sync job found: blocks the running homeserver enforces, and names it refused (server to reason). */
-    public Mono<Void> matrixReport(List<String> applied, Map<String, String> refused) {
-        String s = FedService.MATRIX.id();
-        String kind = MatrixPendingFederationAdapter.FORBID;
-        return store.rules(s).filter(r -> kind.equals(r.kind())).collectList()
-                .flatMapMany(reactor.core.publisher.Flux::fromIterable)
-                .concatMap(r -> {
-                    String no = refused.get(r.domain());
-                    String status = no != null ? "failed" : applied.contains(r.domain()) ? "applied" : null;
-                    return status == null || status.equals(r.status()) ? Mono.<Void>empty()
-                            : store.setStatus(s, r.domain(), kind, status, no);
-                }).then();
     }
 
     public Mono<Map<String, Object>> relay(FedService s, String actor, String url, boolean add) {

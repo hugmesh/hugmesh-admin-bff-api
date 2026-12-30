@@ -27,11 +27,6 @@ class FederationPolicyServiceTest {
             rules.removeIf(x -> x.service().equals(s) && x.domain().equals(d) && x.kind().equals(k));
             return Mono.empty();
         }
-        public Mono<Void> setStatus(String s, String d, String k, String status, String detail) {
-            rules.replaceAll(r -> r.service().equals(s) && r.domain().equals(d) && r.kind().equals(k)
-                    ? new Rule(s, d, k, r.reason(), status, detail, r.createdBy(), r.createdAt(), r.updatedAt()) : r);
-            return Mono.empty();
-        }
         public Mono<Void> audit(Audit a) { audits.add(a); return Mono.empty(); }
         public Flux<Audit> recentAudit(int n) { return Flux.fromIterable(audits); }
     }
@@ -76,47 +71,6 @@ class FederationPolicyServiceTest {
         var s = svc(st, new FakeAdapter(FedService.MATRIX, new MatrixPendingFederationAdapter().apply("forbid", "x.example", true).block()));
         assertEquals("pending", s.add(FedService.MATRIX, "alice", "forbid", "x.example", "").block().get("status"));
         assertEquals("pending", st.rules.get(0).status());
-    }
-
-    private static List<Map<String, Object>> shown(FederationPolicyService s) {
-        @SuppressWarnings("unchecked")
-        var rules = (List<Map<String, Object>>) s.overview(FedService.MATRIX).block().get("rules");
-        return rules;
-    }
-
-    @Test
-    void theSyncJobsReportMakesABlockLiveAndTheConsoleKeepsSayingSo() {
-        var st = new MemStore();
-        var s = new FederationPolicyService(List.of(new MatrixPendingFederationAdapter()), st);
-        for (String d : List.of("a.example", "b.example", "c.example")) {
-            s.add(FedService.MATRIX, "alice", "forbid", d, "").block();
-        }
-        assertEquals(List.of("a.example", "b.example", "c.example"), s.matrixBlocked().block());
-        s.matrixReport(List.of("a.example", "gone.example"), Map.of("b.example", "this mesh's own server")).block();
-        assertEquals(List.of("applied", "failed", "pending"), shown(s).stream().map(r -> r.get("status")).toList());
-        assertEquals("this mesh's own server", shown(s).get(1).get("detail"));
-        assertEquals(3, st.rules.size());
-    }
-
-    @Test
-    void aMatrixBlockWithAPortIsRefusedAndNeverReachesTheJob() {
-        var s = new FederationPolicyService(List.of(new MatrixPendingFederationAdapter()), new MemStore());
-        assertEquals("failed", s.add(FedService.MATRIX, "alice", "forbid", "x.example:8448", "").block().get("status"));
-        assertEquals(List.of(), s.matrixBlocked().block());
-        s.remove(FedService.MATRIX, "alice", "forbid", "x.example:8448").block();
-        assertEquals(List.of(), shown(s));
-    }
-
-    @Test
-    void anAllowRuleIsNoLongerOfferedButAStoredOneCanGo() {
-        var st = new MemStore();
-        var s = new FederationPolicyService(List.of(new MatrixPendingFederationAdapter()), st);
-        assertThrows(FederationPolicyService.InvalidException.class,
-                () -> s.add(FedService.MATRIX, "a", "allow", "x.example", "").block());
-        st.rules.add(new FederationPolicyStore.Rule("matrix", "x.example", "allow", "", "pending", "", "a", null, null));
-        assertEquals(List.of(), s.matrixBlocked().block());
-        s.remove(FedService.MATRIX, "a", "allow", "x.example").block();
-        assertTrue(st.rules.isEmpty());
     }
 
     @Test

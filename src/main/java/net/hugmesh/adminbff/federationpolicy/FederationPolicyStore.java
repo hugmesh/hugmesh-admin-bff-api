@@ -18,9 +18,6 @@ public interface FederationPolicyStore {
 
     Mono<Void> upsert(Rule rule);
 
-    /** Change only the status of a rule that still exists (a rule removed meanwhile stays removed). */
-    Mono<Void> setStatus(String service, String domain, String kind, String status, String detail);
-
     Mono<Void> delete(String service, String domain, String kind);
 
     Mono<Void> audit(Audit entry);

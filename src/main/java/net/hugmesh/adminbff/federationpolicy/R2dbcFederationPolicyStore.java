@@ -52,14 +52,6 @@ public class R2dbcFederationPolicyStore implements FederationPolicyStore {
     }
 
     @Override
-    public Mono<Void> setStatus(String service, String domain, String kind, String status, String detail) {
-        return db.sql("UPDATE federation_policy_rule SET status=:st, last_error=:e "
-                        + "WHERE service=:s AND domain=:d AND kind=:k")
-                .bind("st", status).bind("e", detail == null ? "" : detail)
-                .bind("s", service).bind("d", domain).bind("k", kind).then();
-    }
-
-    @Override
     public Mono<Void> delete(String service, String domain, String kind) {
         return db.sql("DELETE FROM federation_policy_rule WHERE service=:s AND domain=:d AND kind=:k")
                 .bind("s", service).bind("d", domain).bind("k", kind).then();
