@@ -229,8 +229,7 @@ class DeviceDialAlgorithmPolicyTest {
     @Test
     void thePolicyIntersectsTheHardenedNodeSshdConfig_inEveryCategory() {
         List<String> nodeKex = List.of(
-                "mlkem768x25519-sha256", "sntrup761x25519-sha512", "ecdh-sha2-nistp384",
-                "curve25519-sha256", "curve25519-sha256@libssh.org");
+                "mlkem768x25519-sha256", "sntrup761x25519-sha512", "ecdh-sha2-nistp384");
         List<String> nodeHostKeys = List.of("ecdsa-sha2-nistp384", "ssh-ed25519");
         // A node imaged before 2027 offers only these; the dial must still reach it.
         List<String> olderNodeKex = List.of(

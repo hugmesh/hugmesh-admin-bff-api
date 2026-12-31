@@ -30,7 +30,7 @@ import java.util.Set;
  * {@code specs/etc/ssh/sshd_config.d/hardened.conf} in hugmesh-generator, which sets
  * {@code Ciphers aes256-gcm@openssh.com,chacha20-poly1305@openssh.com},
  * {@code MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com},
- * {@code KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,ecdh-sha2-nistp384,curve25519-sha256,curve25519-sha256@libssh.org}
+ * {@code KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,ecdh-sha2-nistp384}
  * and {@code HostKeyAlgorithms ecdsa-sha2-nistp384,ssh-ed25519}. This policy is the CLIENT half of that same posture.
  * <ul>
  *   <li><b>KEX {@code ecdh-sha2-nistp384}</b> — FIRST, because NIST deprecated elliptic curves
@@ -40,7 +40,7 @@ import java.util.Set;
  *       transitional fallback for a node imaged before its sshd offered P-384; remove both by
  *       2027-12-31. No finite-field DH, no SHA-1. The two names are the SAME primitive (sshj maps
  *       both to {@code Curve25519SHA256}); the {@code @libssh.org} spelling is the pre-RFC8731 alias
- *       and is kept because a node's sshd offers it too. <b>{@code ext-info-c}</b> is not a key
+ *       and is kept because an older node's sshd offers it too. <b>{@code ext-info-c}</b> is not a key
  *       exchange at all: it is the RFC 8308 marker that asks the server for {@code server-sig-algs},
  *       which is what lets an OpenSSH server tell us it accepts {@code rsa-sha2-*} for publickey
  *       auth. Dropping it would quietly break RSA dial keys on servers that refuse SHA-1.</li>
