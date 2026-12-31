@@ -53,10 +53,16 @@ class NetworkControllerTest {
         web = WebTestClient.bindToApplicationContext(context).apply(springSecurity()).build();
         when(network.overview(any())).thenReturn(Mono.just(new NetworkViews.Overview(NOW, List.of(
                 new NetworkViews.Link("local", NetworkViews.NOT_CONNECTED, "Not connected: x", null)))));
-        when(network.local()).thenReturn(Mono.just(new NetworkViews.Pending(NOW,
-                NetworkViews.Source.notConnected(NetworkService.LOCAL_REASON))));
-        when(network.pipes()).thenReturn(Mono.just(new NetworkViews.Pending(NOW,
-                NetworkViews.Source.notConnected(NetworkService.PIPES_REASON))));
+        when(network.local(any(), any())).thenAnswer(i -> Mono.just(new NetworkViews.Local(NOW,
+                ((NetworkWindow) i.getArgument(1)).key(), NetworkViews.Source.notConnected(NetworkService.LOCAL_REASON))));
+        when(network.pipes(any(), any())).thenAnswer(i -> Mono.just(new NetworkViews.Pipes(NOW,
+                ((NetworkWindow) i.getArgument(1)).key(), NetworkViews.Source.notConnected(NetworkService.PIPES_REASON))));
+        when(network.vpn(any(), any())).thenAnswer(i -> Mono.just(new NetworkViews.Vpn(NOW,
+                ((NetworkWindow) i.getArgument(1)).key(), NetworkViews.Source.notConnected("x"),
+                NetworkViews.Source.notConnected("y"))));
+        when(network.tor(any(), any())).thenAnswer(i -> Mono.just(new NetworkViews.Tor(NOW,
+                ((NetworkWindow) i.getArgument(1)).key(), NetworkViews.Source.notConnected("x"),
+                NetworkViews.Source.notConnected("y"))));
     }
 
     private WebTestClient as(String... roles) {
@@ -94,10 +100,10 @@ class NetworkControllerTest {
             as("MOD").get().uri("/bff/admin/network/" + path).exchange().expectStatus().isForbidden();
         }
         verify(network, never()).overview(any());
-        verify(network, never()).vpn(any());
-        verify(network, never()).tor(any());
-        verify(network, never()).local();
-        verify(network, never()).pipes();
+        verify(network, never()).vpn(any(), any());
+        verify(network, never()).tor(any(), any());
+        verify(network, never()).local(any(), any());
+        verify(network, never()).pipes(any(), any());
     }
 
     @Test
@@ -109,10 +115,49 @@ class NetworkControllerTest {
     @Test
     void localAndPipes_sayWhyTheyAreNotConnected() {
         as("ADMIN").get().uri("/bff/admin/network/local").exchange().expectStatus().isOk()
-                .expectBody().jsonPath("$.source.connected").isEqualTo(false)
-                .jsonPath("$.source.reason").isEqualTo(NetworkService.LOCAL_REASON)
-                .jsonPath("$.source.items").isEmpty();
+                .expectBody().jsonPath("$.nodes.connected").isEqualTo(false)
+                .jsonPath("$.nodes.reason").isEqualTo(NetworkService.LOCAL_REASON)
+                .jsonPath("$.nodes.items").isEmpty();
         as("ADMIN").get().uri("/bff/admin/network/pipes").exchange().expectStatus().isOk()
-                .expectBody().jsonPath("$.source.reason").isEqualTo(NetworkService.PIPES_REASON);
+                .expectBody().jsonPath("$.pipes.reason").isEqualTo(NetworkService.PIPES_REASON);
+    }
+
+    @Test
+    void window_defaultsToOneHour_andEachKnownWindowReachesTheService() {
+        as("ADMIN").get().uri("/bff/admin/network/vpn").exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.window").isEqualTo("1h");
+        for (String w : List.of("5m", "1h", "24h")) {
+            for (String view : List.of("vpn", "tor", "local", "pipes")) {
+                as("SUPERADMIN").get().uri("/bff/admin/network/" + view + "?window=" + w).exchange()
+                        .expectStatus().isOk()
+                        .expectBody().jsonPath("$.window").isEqualTo(w);
+            }
+        }
+    }
+
+    @Test
+    void window_unknown_is400_andNeverReachesTheService() {
+        for (String view : List.of("vpn", "tor", "local", "pipes")) {
+            for (String w : List.of("2d", "1H", "300", "1h%20", "")) {
+                if (w.isEmpty()) {
+                    continue; // empty is the default, covered above
+                }
+                as("SUPERADMIN").get().uri("/bff/admin/network/" + view + "?window=" + w).exchange()
+                        .expectStatus().isBadRequest();
+            }
+        }
+        verify(network, never()).vpn(any(), any());
+        verify(network, never()).tor(any(), any());
+        verify(network, never()).local(any(), any());
+        verify(network, never()).pipes(any(), any());
+    }
+
+    @Test
+    void pipes_admin_isScoped_superadminUnscoped() {
+        as("ADMIN").get().uri("/bff/admin/network/pipes").exchange().expectStatus().isOk();
+        as("SUPERADMIN").get().uri("/bff/admin/network/pipes").exchange().expectStatus().isOk();
+        ArgumentCaptor<PrincipalDomain> scope = ArgumentCaptor.forClass(PrincipalDomain.class);
+        verify(network, org.mockito.Mockito.times(2)).pipes(scope.capture(), any());
+        assertThat(scope.getAllValues()).extracting(PrincipalDomain::superadmin).containsExactly(false, true);
     }
 }

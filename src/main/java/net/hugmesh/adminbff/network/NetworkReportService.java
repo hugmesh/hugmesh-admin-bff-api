@@ -7,22 +7,30 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 import net.hugmesh.adminbff.device.DeviceRegistryRepository;
 import net.hugmesh.adminbff.tor.TorOnionRules;
+import net.hugmesh.adminbff.web.dto.LinkStats;
+import net.hugmesh.adminbff.web.dto.NodeLinkReportRequest;
+import net.hugmesh.adminbff.web.dto.ProbeResult;
 import net.hugmesh.adminbff.web.dto.TorHealthReport;
 import net.hugmesh.adminbff.web.dto.VpnTunnelStats;
+import net.hugmesh.commons.web.ApiException;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * The write half of the Network page's node telemetry (hugmesh-generator#1575): the health
- * part of a Tor onion report and the tunnel part of an egress VPN report. Both are
- * BEST-EFFORT: a part that breaks the rules is dropped and logged, never a refusal of the
- * report it rides on, and a store failure never fails that report either. Nothing written
- * here decides access.
+ * part of a Tor onion report, the tunnel part of an egress VPN report, and a node's own link
+ * report. The first two are BEST-EFFORT: a part that breaks the rules is dropped and logged,
+ * never a refusal of the report it rides on, and a store failure never fails that report
+ * either. Every stored report also appends its history rows ({@code network_sample}), behind
+ * the page's time window; a history failure is logged and never fails a report. Nothing
+ * written here decides access.
  */
 @Service
 public class NetworkReportService {
@@ -55,6 +63,7 @@ public class NetworkReportService {
             return Mono.empty();
         }
         return store.upsertTor(h)
+                .then(Mono.defer(() -> history(machineKeyFp, torSamples(machineKeyFp, h, clock.instant()))))
                 .onErrorResume(e -> {
                     log.warn("[network] Tor health from fp={} not stored: {}", machineKeyFp, e.toString());
                     return Mono.empty();
@@ -67,11 +76,108 @@ public class NetworkReportService {
      */
     public Mono<Void> recordVpn(String machineKeyFp, String state, VpnTunnelStats tunnel) {
         return devices.findByMachineKey(machineKeyFp)
-                .flatMap(d -> store.upsertVpn(vpnReport(d.machineKeyFp(), state, tunnel)))
+                .flatMap(d -> {
+                    VpnTunnelReport r = vpnReport(d.machineKeyFp(), state, tunnel);
+                    return store.upsertVpn(r)
+                            .then(Mono.defer(() -> history(d.machineKeyFp(), List.of(vpnSample(r, clock.instant())))));
+                })
                 .onErrorResume(e -> {
                     log.warn("[network] VPN report from fp={} not stored: {}", machineKeyFp, e.toString());
                     return Mono.empty();
                 });
+    }
+
+    /**
+     * Store a registered node's link report (interfaces and probes) and its history rows. An
+     * unknown fingerprint stores nothing ({@code false}), the same fail-closed rule as the VPN
+     * report: an unregistered node's view of the network is never shown. A {@code checkedAt}
+     * that is not RFC 3339 is a 422 (this endpoint carries nothing else); one ahead of this
+     * BFF's clock is stored as now.
+     */
+    public Mono<Boolean> recordLocal(NodeLinkReportRequest body) {
+        return Mono.defer(() -> {
+            Instant now = clock.instant();
+            NodeLinkReport r = linkReport(body, now);
+            return devices.findByMachineKey(body.machineKeyFp())
+                    .flatMap(d -> store.upsertLinks(r)
+                            .then(Mono.defer(() -> history(r.machineKeyFp(), linkSamples(r, now))))
+                            .thenReturn(Boolean.TRUE))
+                    .defaultIfEmpty(Boolean.FALSE);
+        });
+    }
+
+    static NodeLinkReport linkReport(NodeLinkReportRequest body, Instant now) {
+        Instant checkedAt = null;
+        if (body.checkedAt() != null && !body.checkedAt().isBlank()) {
+            try {
+                checkedAt = OffsetDateTime.parse(body.checkedAt()).toInstant();
+            } catch (DateTimeParseException ex) {
+                throw ApiException.unprocessable("checkedAt is not an RFC 3339 time");
+            }
+            if (checkedAt.isAfter(now)) {
+                checkedAt = now;
+            }
+        }
+        List<NodeLinkReport.Iface> links = new ArrayList<>();
+        if (body.links() != null) {
+            for (LinkStats l : body.links()) {
+                links.add(new NodeLinkReport.Iface(l.name(), l.operState(), l.addresses(), l.speedMbps(),
+                        l.rxBytes(), l.txBytes(), l.rxErrors(), l.txErrors()));
+            }
+        }
+        List<NodeLinkReport.Probe> probes = new ArrayList<>();
+        if (body.probes() != null) {
+            for (ProbeResult p : body.probes()) {
+                if (p.received() > p.sent()) {
+                    throw ApiException.unprocessable("a probe cannot receive more packets than it sent");
+                }
+                probes.add(new NodeLinkReport.Probe(p.target(), p.label(), p.sent(), p.received(),
+                        p.received() == 0 ? null : p.rttMs()));
+            }
+        }
+        return new NodeLinkReport(body.machineKeyFp(), links, probes, checkedAt, null);
+    }
+
+    // ── history rows ─────────────────────────────────────────────────────────────
+
+    private Mono<Void> history(String machineKeyFp, List<NetworkSample> samples) {
+        return store.appendSamples(samples)
+                .onErrorResume(e -> {
+                    log.warn("[network] history from fp={} not stored: {}", machineKeyFp, e.toString());
+                    return Mono.empty();
+                });
+    }
+
+    /** One row per onion the node checked: reachable or not. */
+    static List<NetworkSample> torSamples(String machineKeyFp, TorHealth h, Instant now) {
+        List<NetworkSample> out = new ArrayList<>();
+        for (Map.Entry<String, Boolean> e : h.onions().entrySet()) {
+            out.add(new NetworkSample(NetworkSample.TOR, NetworkSample.subject(machineKeyFp, e.getKey()), now,
+                    e.getValue(), null, null, null, null, null));
+        }
+        return out;
+    }
+
+    /** One row for the tunnel: up unless the agent failed or the interface is down. */
+    static NetworkSample vpnSample(VpnTunnelReport r, Instant now) {
+        boolean up = !"failed".equals(r.state()) && !Boolean.FALSE.equals(r.up());
+        return new NetworkSample(NetworkSample.VPN, NetworkSample.subject(r.machineKeyFp(), null), now, up,
+                r.rxBytes(), r.txBytes(), null, null, null);
+    }
+
+    /** One row per interface (operstate up, counters) and per probe (answered, round trip, loss). */
+    static List<NetworkSample> linkSamples(NodeLinkReport r, Instant now) {
+        List<NetworkSample> out = new ArrayList<>();
+        for (NodeLinkReport.Iface i : r.links()) {
+            Boolean up = i.operState() == null ? null : "up".equals(i.operState());
+            out.add(new NetworkSample(NetworkSample.LINK, NetworkSample.subject(r.machineKeyFp(), i.name()), now,
+                    up, i.rxBytes(), i.txBytes(), i.errors(), null, null));
+        }
+        for (NodeLinkReport.Probe p : r.probes()) {
+            out.add(new NetworkSample(NetworkSample.PROBE, NetworkSample.subject(r.machineKeyFp(), p.target()), now,
+                    p.received() > 0, null, null, null, p.rttMs(), p.lossPct()));
+        }
+        return out;
     }
 
     /**

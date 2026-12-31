@@ -100,4 +100,87 @@ class NetworkReportServiceTest {
                 .isEqualTo(Instant.ofEpochSecond(1_767_096_000L));
         assertThat(NetworkReportService.vpnReport("fp-1", "failed", null).iface()).isNull();
     }
+
+    // ── link reports and history rows (#1575 phase 2) ─────────────────────────
+
+    static net.hugmesh.adminbff.web.dto.NodeLinkReportRequest linkBody(String checkedAt,
+            java.util.List<net.hugmesh.adminbff.web.dto.ProbeResult> probes) {
+        return new net.hugmesh.adminbff.web.dto.NodeLinkReportRequest("fp-1", checkedAt, java.util.List.of(
+                new net.hugmesh.adminbff.web.dto.LinkStats("eth0", "up", java.util.List.of("192.168.1.20/24"), 1000L,
+                        10L, 20L, 1L, 2L)), probes);
+    }
+
+    @Test
+    void linkReport_aFutureCheck_isStoredAsNow_andABadOneIs422() {
+        assertThat(NetworkReportService.linkReport(linkBody("2027-06-01T00:00:00Z", null), NOW).checkedAt()).isEqualTo(NOW);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> NetworkReportService.linkReport(linkBody("noon", null), NOW))
+                .isInstanceOf(net.hugmesh.commons.web.ApiException.class);
+    }
+
+    @Test
+    void linkReport_moreAnsweredThanSent_is422_andNoAnswerDropsTheRoundTrip() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> NetworkReportService.linkReport(linkBody(null,
+                java.util.List.of(new net.hugmesh.adminbff.web.dto.ProbeResult("10.0.0.1", "gateway", 3, 4, 1.0))), NOW))
+                .isInstanceOf(net.hugmesh.commons.web.ApiException.class);
+        NodeLinkReport r = NetworkReportService.linkReport(linkBody(null,
+                java.util.List.of(new net.hugmesh.adminbff.web.dto.ProbeResult("10.0.0.1", "gateway", 3, 0, 9.0))), NOW);
+        assertThat(r.probes().get(0).rttMs()).isNull();
+    }
+
+    @Test
+    void linkSamples_oneRowPerInterfaceAndProbe() {
+        NodeLinkReport r = NetworkReportService.linkReport(linkBody(null, java.util.List.of(
+                new net.hugmesh.adminbff.web.dto.ProbeResult("10.0.0.1", "gateway", 3, 2, 1.5))), NOW);
+        java.util.List<NetworkSample> rows = NetworkReportService.linkSamples(r, NOW);
+        assertThat(rows).extracting(NetworkSample::kind).containsExactly(NetworkSample.LINK, NetworkSample.PROBE);
+        assertThat(rows.get(0).subject()).isEqualTo("fp-1 eth0");
+        assertThat(rows.get(0).up()).isTrue();
+        assertThat(rows.get(0).errors()).isEqualTo(3L);
+        assertThat(rows.get(1).subject()).isEqualTo("fp-1 10.0.0.1");
+        assertThat(rows.get(1).up()).isTrue();
+        assertThat(rows.get(1).lossPct()).isCloseTo(33.33, org.assertj.core.api.Assertions.within(0.01));
+    }
+
+    @Test
+    void vpnAndTorSamples_followTheirJudgement() {
+        assertThat(NetworkReportService.vpnSample(new VpnTunnelReport("fp", "failed", "wg0", true, null, 1L, 2L, null), NOW).up())
+                .isFalse();
+        assertThat(NetworkReportService.vpnSample(new VpnTunnelReport("fp", "applied", "wg0", false, null, 1L, 2L, null), NOW).up())
+                .isFalse();
+        NetworkSample ok = NetworkReportService.vpnSample(new VpnTunnelReport("fp", "applied", "wg0", null, null, 1L, 2L, null), NOW);
+        assertThat(ok.up()).isTrue();
+        assertThat(ok.subject()).isEqualTo("fp");
+        assertThat(NetworkReportService.torSamples("fp", new TorHealth("fp", true, Map.of("@primary", true, "brandb", false),
+                NOW, null), NOW)).extracting(NetworkSample::subject, NetworkSample::up)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("fp @primary", true),
+                        org.assertj.core.groups.Tuple.tuple("fp brandb", false));
+    }
+
+    @Test
+    void recordLocal_unknownNode_storesNothing_registeredNode_storesReportAndHistory() {
+        NetworkReportStore store = mock(NetworkReportStore.class);
+        DeviceRegistryRepository devices = mock(DeviceRegistryRepository.class);
+        when(devices.findByMachineKey("fp-1")).thenReturn(Mono.empty());
+        NetworkReportService svc = new NetworkReportService(store, devices, Clock.fixed(NOW, ZoneOffset.UTC));
+        assertThat(svc.recordLocal(linkBody(null, null)).block()).isFalse();
+        verify(store, never()).upsertLinks(any());
+
+        when(devices.findByMachineKey("fp-1")).thenReturn(Mono.just(NetworkServiceTest.device("fp-1", "node-1", "brandb")));
+        when(store.upsertLinks(any())).thenReturn(Mono.empty());
+        when(store.appendSamples(any())).thenReturn(Mono.empty());
+        assertThat(svc.recordLocal(linkBody(null, null)).block()).isTrue();
+        verify(store).upsertLinks(any());
+        verify(store).appendSamples(any());
+    }
+
+    @Test
+    void recordLocal_aHistoryFailure_neverFailsTheReport() {
+        NetworkReportStore store = mock(NetworkReportStore.class);
+        DeviceRegistryRepository devices = mock(DeviceRegistryRepository.class);
+        when(devices.findByMachineKey("fp-1")).thenReturn(Mono.just(NetworkServiceTest.device("fp-1", "node-1", "brandb")));
+        when(store.upsertLinks(any())).thenReturn(Mono.empty());
+        when(store.appendSamples(any())).thenReturn(Mono.error(new IllegalStateException("disk full")));
+        NetworkReportService svc = new NetworkReportService(store, devices, Clock.fixed(NOW, ZoneOffset.UTC));
+        assertThat(svc.recordLocal(linkBody(null, null)).block()).isTrue();
+    }
 }

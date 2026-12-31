@@ -787,4 +787,7 @@
     <!-- 510: node-reported Tor reachability and egress VPN tunnel counters for the admin
          Network page (hugmesh-generator#1575). Telemetry only. Additive; appended LAST. -->
     <include file="db/changelog/510-network-health.xml"/>
+    <!-- 520: node-reported interfaces and probes, and the append-only history behind the
+         Network page's time window (hugmesh-generator#1575). Telemetry only. Additive; appended LAST. -->
+    <include file="db/changelog/520-network-history.xml"/>
 </databaseChangeLog>
