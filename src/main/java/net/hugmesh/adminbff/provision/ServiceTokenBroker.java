@@ -54,8 +54,6 @@ public class ServiceTokenBroker {
     private final WebClient tuwunel;
     private final WebClient mastodon;
     private final String svcPassword;
-    /** The homeserver's registration token; blank = the homeserver registers without one. */
-    private final String matrixRegistrationToken;
     private final String mastodonEmailDomain;
     private final SuspensionService suspensions;
     private final HsTokenRegistry hsTokens;
@@ -88,7 +86,6 @@ public class ServiceTokenBroker {
             // from the MANDATORY ${SVC_PASSWORD} in application.yml, so a missing secret
             // fails context startup rather than falling back to a known credential.
             @Value("${broker.svc-password}") String svcPassword,
-            @Value("${broker.matrix-registration-token:}") String matrixRegistrationToken,
             @Value("${broker.mastodon-email-domain:}") String mastodonEmailDomain,
             SuspensionService suspensions,
             HsTokenRegistry hsTokens) {
@@ -104,7 +101,6 @@ public class ServiceTokenBroker {
         }
         this.mastodon = mastodonBuilder.build();
         this.svcPassword = svcPassword;
-        this.matrixRegistrationToken = matrixRegistrationToken;
         this.mastodonEmailDomain = mastodonEmailDomain;
         this.suspensions = suspensions;
         this.hsTokens = hsTokens;
@@ -124,17 +120,9 @@ public class ServiceTokenBroker {
     ServiceTokenBroker(WebClient tuwunel, WebClient mastodon, String svcPassword,
                        String mastodonEmailDomain,
                        SuspensionService suspensions, HsTokenRegistry hsTokens) {
-        this(tuwunel, mastodon, svcPassword, "", mastodonEmailDomain, suspensions, hsTokens);
-    }
-
-    /** Test seam with an explicit Matrix registration token. */
-    ServiceTokenBroker(WebClient tuwunel, WebClient mastodon, String svcPassword,
-                       String matrixRegistrationToken, String mastodonEmailDomain,
-                       SuspensionService suspensions, HsTokenRegistry hsTokens) {
         this.tuwunel = tuwunel;
         this.mastodon = mastodon;
         this.svcPassword = svcPassword;
-        this.matrixRegistrationToken = matrixRegistrationToken;
         this.mastodonEmailDomain = mastodonEmailDomain;
         this.suspensions = suspensions;
         this.hsTokens = hsTokens;
@@ -505,26 +493,6 @@ public class ServiceTokenBroker {
         return tuwunelRegister(username, null).flatMap(reg -> resolveRegistrationResponse(reg, username));
     }
 
-    /**
-     * The auth object that answers a homeserver's registration challenge. A server closed to
-     * strangers offers {@code m.login.registration_token}: answer it with the configured token.
-     * Without a token, or when the server offers no such stage, answer {@code m.login.dummy}
-     * (the open-registration flow), which a closed server refuses.
-     */
-    static Map<String, Object> registrationAuth(JsonNode challenge, String token) {
-        String session = challenge.path("session").asText("");
-        if (token != null && !token.isBlank()) {
-            for (JsonNode flow : challenge.path("flows")) {
-                for (JsonNode stage : flow.path("stages")) {
-                    if ("m.login.registration_token".equals(stage.asText())) {
-                        return Map.of("type", "m.login.registration_token", "token", token, "session", session);
-                    }
-                }
-            }
-        }
-        return Map.of("type", "m.login.dummy", "session", session);
-    }
-
     /** Interpret the initial registration response: return token, attempt stage-2, or login. */
     private Mono<Map<String, Object>> resolveRegistrationResponse(JsonNode reg, String username) {
         if (reg.hasNonNull("access_token")) {
@@ -532,7 +500,7 @@ public class ServiceTokenBroker {
         }
         String regSession = reg.path("session").asText(null);
         Mono<JsonNode> stage2 = (regSession != null)
-                ? tuwunelRegister(username, registrationAuth(reg, matrixRegistrationToken))
+                ? tuwunelRegister(username, Map.of("type", "m.login.dummy", "session", regSession))
                 : Mono.empty();
         return stage2.flatMap(reg2 -> reg2.hasNonNull("access_token")
                         ? Mono.just(tokenOut(reg2)) : Mono.<Map<String, Object>>empty())
