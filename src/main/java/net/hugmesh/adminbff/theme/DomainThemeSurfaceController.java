@@ -1,10 +1,13 @@
 package net.hugmesh.adminbff.theme;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.constraints.Size;
+import net.hugmesh.adminbff.favicon.DomainFaviconPublicController;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -19,15 +22,11 @@ import reactor.core.publisher.Mono;
  * colour before anyone has signed in. It exposes nothing beyond the domain's own public
  * appearance, which is visible to anyone who loads the page anyway.
  *
- * <p>WHY THE CALLER PASSES ITS DOMAIN RATHER THAN THE SERVER READING THE HOST HEADER:
- * there is no host-to-domain mapping on this platform. {@link
- * net.hugmesh.commons.security.DomainRegistry} maps a validated JWT ISSUER to a brand,
- * and nothing maps {@code login.example.test:8443} to one. Deriving the brand from the
- * {@code Host} header would therefore be a lookup that silently never matches, which
- * fails in the worst possible way for a theme — every domain quietly rendering the
- * default while the admin UI shows their choice saved. An omitted {@code domain} resolves
- * the mesh default, which is the correct answer for the single-brand mesh that is the
- * common deployment.
+ * <p>WHICH DOMAIN. With no {@code domain} parameter, the domain is picked by the request's host,
+ * the way the per-domain favicon is ({@link DomainFaviconPublicController}): a page links the plain
+ * {@code /bff/public/theme.css} and every domain gets its own theme, with no per-domain build. The
+ * gateway must pass the browser's host on (PreserveHostHeader). Spoofing it only picks which
+ * domain's public colours come back. {@code ?domain=} still names one directly.
  */
 @RestController
 @Validated
@@ -44,25 +43,27 @@ public class DomainThemeSurfaceController {
     public Mono<PublicTheme> resolve(
             @RequestParam(required = false)
             @Size(max = 255, message = "domain is too long")
-            String domain) {
+            String domain,
+            @Parameter(hidden = true) ServerHttpRequest request) {
         // Projected, never the stored record: see PublicTheme for why updatedBy must not
         // cross this boundary.
-        return service.resolve(domain).map(PublicTheme::of);
+        return theme(domain, request).map(PublicTheme::of);
     }
 
     /**
      * The domain's theme AS A STYLESHEET — what a surface actually links.
      *
-     * <p>{@code <link rel="stylesheet" href="/bff/public/theme.css?domain=…">} in
+     * <p>{@code <link rel="stylesheet" href="/bff/public/theme.css">} in
      * {@code index.html}, which is a RENDER-BLOCKING fetch: the browser has the colours
      * before it paints, so there is no flash of the wrong brand. A JS-injected theme
      * cannot promise that, and the operator would see the default chrome flicker on
      * every navigation.
      *
-     * <p>This endpoint only ever SERVES BYTES. It does not derive anything — the colour
+     * <p>This endpoint only ever SERVES BYTES, plus the chosen background effect as one literal
+     * token ({@link DomainTheme#servedCss}). It does not derive anything — the colour
      * maths has exactly one implementation, in the Studio's Python, and a second one here
      * would drift until the admin UI showed one theme and the page rendered another.
-     * A domain with no render yet gets EMPTY CSS, which is exactly what the existing
+     * A domain with no render yet (and no effect chosen) gets EMPTY CSS, which is exactly what the existing
      * entrypoint hook writes when {@code SNAP_THEME_CSS} is unset: every
      * {@code var(--sd-*, <literal>)} falls back and the shipped chrome renders
      * byte-identically. Un-themed, never half-themed.
@@ -72,8 +73,15 @@ public class DomainThemeSurfaceController {
     public Mono<ResponseEntity<String>> css(
             @RequestParam(required = false)
             @Size(max = 255, message = "domain is too long")
-            String domain) {
-        return service.resolve(domain).map(t -> cssResponse(t.renderedCss() == null ? "" : t.renderedCss()));
+            String domain,
+            @Parameter(hidden = true) ServerHttpRequest request) {
+        return theme(domain, request).map(t -> cssResponse(t.servedCss()));
+    }
+
+    private Mono<DomainTheme> theme(String domain, ServerHttpRequest request) {
+        return domain == null || domain.isBlank()
+                ? service.resolveForHost(DomainFaviconPublicController.host(request))
+                : service.resolve(domain);
     }
 
     private static ResponseEntity<String> cssResponse(String css) {

@@ -13066,6 +13066,10 @@
             "pattern" : "^(none|uwu|arrows|terminal|sparkle)?$",
             "type" : "string"
           },
+          "effect" : {
+            "pattern" : "^(?:theme|gradient|none|vanta-(?:fog|waves|net|globe)|canvas-(?:stars|bubbles|hearts|sparkles|snow|rain|aurora|grid))?$",
+            "type" : "string"
+          },
           "primaryHex" : {
             "pattern" : "^(#[0-9A-Fa-f]{6})?$",
             "type" : "string"
@@ -13097,6 +13101,9 @@
             "type" : "string"
           },
           "decor" : {
+            "type" : "string"
+          },
+          "effect" : {
             "type" : "string"
           },
           "primaryHex" : {
@@ -17027,6 +17034,9 @@
             "type" : "string"
           },
           "decor" : {
+            "type" : "string"
+          },
+          "effect" : {
             "type" : "string"
           },
           "primaryHex" : {

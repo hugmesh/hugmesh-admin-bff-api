@@ -167,4 +167,21 @@
       </column>
     </addColumn>
   </changeSet>
+
+  <!--
+    THE BACKGROUND EFFECT, chosen apart from the preset (hugmesh-admin-ui#21).
+
+    'theme' means "the preset's own effect", which is what every row did before this column
+    existed, hence NOT NULL with that default. The value is served as one literal token after
+    the stored render (DomainTheme.servedCss), so changing it never invalidates rendered_css.
+    No CHECK, following ramp, style and decor: the vocabulary is validated at the boundary,
+    and servedCss writes only known values.
+  -->
+  <changeSet id="340-6-domain-theme-effect" author="hugmesh">
+    <addColumn tableName="domain_theme">
+      <column name="effect" type="varchar(32)" defaultValue="theme">
+        <constraints nullable="false"/>
+      </column>
+    </addColumn>
+  </changeSet>
 </databaseChangeLog>

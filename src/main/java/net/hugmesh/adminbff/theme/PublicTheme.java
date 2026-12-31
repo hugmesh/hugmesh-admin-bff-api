@@ -23,11 +23,14 @@ public record PublicTheme(
          * asking what theme applies to it must get an answer it could re-render from, and
          * an axis omitted here is one a caller cannot see it is subject to. */
         String decor,
+        /* The chosen background effect, or "theme" for the preset's own. */
+        String effect,
         String primaryHex,
         String secondaryHex) {
 
     public static PublicTheme of(DomainTheme t) {
         return new PublicTheme(t.domain(), t.preset(), t.ramp(), t.style(), t.decor(),
+                t.effect() == null ? DomainTheme.THEME_EFFECT : t.effect(),
                 t.primaryHex(), t.secondaryHex());
     }
 }

@@ -40,7 +40,7 @@ class DomainThemeCssServingTest {
 
     @BeforeEach
     void wire() {
-        service = new DomainThemeService(repo);
+        service = new DomainThemeService(repo, new net.hugmesh.commons.security.DomainRegistry("", ""));
     }
 
     @BeforeEach
@@ -68,7 +68,7 @@ class DomainThemeCssServingTest {
     /** The Studio's push: a full selection INCLUDING the decor axis, plus its render. */
     private static DomainTheme decoratedWithCss(String domain, String preset, String decor,
                                                 String rendered) {
-        return new DomainTheme(domain, preset, "dusk", "sharp", decor, null, null, null,
+        return new DomainTheme(domain, preset, "dusk", "sharp", decor, null, null, null, null,
                 rendered, "studio");
     }
 
@@ -265,6 +265,71 @@ class DomainThemeCssServingTest {
 
         StepVerifier.create(service.resolve("brandx"))
                 .assertNext(t -> assertThat(t.renderedCss()).contains("#2e3436"))
+                .verifyComplete();
+    }
+
+    // ── the background effect, chosen apart from the render ──────────────
+
+    @Test
+    void changingOnlyTheEffectKeepsTheRenderAndIsServedAfterIt() {
+        String sheet = ":root:root {\n  --sd-accent: #88c0d0;\n  --sd-bg-effect: vanta-fog;\n}";
+        service.set(withCss("brandx", "nord", sheet), ROOT, "studio").block();
+        service.set(selectionOnly("brandx", "nord").withEffect("canvas-snow"), BRANDX, "x-admin").block();
+
+        StepVerifier.create(service.resolve("brandx"))
+                .assertNext(t -> {
+                    assertThat(t.effect()).isEqualTo("canvas-snow");
+                    assertThat(t.renderedCss()).isEqualTo(sheet);
+                    // Later in the sheet with the same selector, so it beats the preset's own.
+                    assertThat(t.servedCss()).startsWith(sheet)
+                            .endsWith("--sd-bg-effect: canvas-snow;\n  --hug-bg-effect: canvas-snow;\n}\n");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void aStudioPushThatDoesNotNameAnEffectKeepsTheAdminsChoice() {
+        service.set(selectionOnly("brandx", "nord").withEffect("vanta-net"), BRANDX, "x-admin").block();
+        service.set(withCss("brandx", "pride", css("#ff0088")), ROOT, "studio").block();
+
+        StepVerifier.create(service.resolve("brandx"))
+                .assertNext(t -> {
+                    assertThat(t.preset()).isEqualTo("pride");
+                    assertThat(t.effect()).isEqualTo("vanta-net");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void choosingTheThemesOwnEffectSwitchesTheSeparateChoiceOff() {
+        service.set(withCss("brandx", "nord", css("#88c0d0")).withEffect("vanta-net"), ROOT, "studio").block();
+        service.set(selectionOnly("brandx", "nord").withEffect(DomainTheme.THEME_EFFECT), BRANDX, "x-admin").block();
+
+        StepVerifier.create(service.resolve("brandx"))
+                .assertNext(t -> {
+                    assertThat(t.effect()).isEqualTo(DomainTheme.THEME_EFFECT);
+                    assertThat(t.servedCss()).isEqualTo(t.renderedCss()).doesNotContain("bg-effect");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void aRowWrittenBeforeTheEffectColumnExistedUsesTheThemesOwnEffect() {
+        db.sql("INSERT INTO domain_theme (domain, preset) VALUES ('legacy', 'nord')")
+                .fetch().rowsUpdated().block();
+
+        StepVerifier.create(repo.findByDomain("legacy"))
+                .assertNext(t -> assertThat(t.effect()).isEqualTo(DomainTheme.THEME_EFFECT))
+                .verifyComplete();
+    }
+
+    @Test
+    void anUnknownStoredEffectNeverReachesTheStylesheet() {
+        db.sql("INSERT INTO domain_theme (domain, preset, effect) VALUES ('odd', 'nord', 'x;} body{color:red')")
+                .fetch().rowsUpdated().block();
+
+        StepVerifier.create(repo.findByDomain("odd"))
+                .assertNext(t -> assertThat(t.servedCss()).isEmpty())
                 .verifyComplete();
     }
 

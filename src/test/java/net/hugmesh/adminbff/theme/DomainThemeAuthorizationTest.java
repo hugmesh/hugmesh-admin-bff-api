@@ -72,7 +72,7 @@ class DomainThemeAuthorizationTest {
     }
 
     private final FakeRepo repo = new FakeRepo();
-    private final DomainThemeService service = new DomainThemeService(repo);
+    private final DomainThemeService service = new DomainThemeService(repo, new net.hugmesh.commons.security.DomainRegistry("", ""));
 
     private static DomainTheme theme(String domain) {
         return new DomainTheme(domain, "nord", "dusk", "soft", "none", null, null, null);

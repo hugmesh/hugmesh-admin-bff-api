@@ -1,5 +1,7 @@
 package net.hugmesh.adminbff.theme;
 
+import net.hugmesh.adminbff.favicon.DomainFaviconService;
+import net.hugmesh.commons.security.DomainRegistry;
 import net.hugmesh.commons.security.PrincipalDomain;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,9 +31,11 @@ import reactor.core.publisher.Mono;
 public class DomainThemeService {
 
     private final DomainThemeRepository repo;
+    private final DomainRegistry tenancy;
 
-    public DomainThemeService(DomainThemeRepository repo) {
+    public DomainThemeService(DomainThemeRepository repo, DomainRegistry tenancy) {
         this.repo = repo;
+        this.tenancy = tenancy;
     }
 
     /** Every theme the caller may SEE: all of them for a superadmin, otherwise just
@@ -50,6 +54,16 @@ public class DomainThemeService {
         return repo.findByDomain(own)
                 .concatWith(repo.findByDomain(DomainTheme.MESH_DEFAULT))
                 .distinct(DomainTheme::domain);
+    }
+
+    /** The theme for the page a browser is on, picked by the request's host: the domain's own
+     *  row, else the mesh default. An unknown host, an IP address or a disabled domain gets the
+     *  mesh default. Public for the same reason as {@link #resolve}. */
+    public Mono<DomainTheme> resolveForHost(String rawHost) {
+        String host = DomainFaviconService.normalizeHost(rawHost);
+        Mono<DomainTheme> fallback = Mono.defer(() -> resolve(DomainTheme.MESH_DEFAULT));
+        return host == null ? fallback
+                : repo.findForHost(host, !tenancy.isMultiIssuer()).switchIfEmpty(fallback);
     }
 
     /** The theme that APPLIES to {@code domain}: its own row, else the mesh default.
@@ -129,8 +143,12 @@ public class DomainThemeService {
             css = existing.get().renderedCss();
             by = existing.get().renderedBy();
         }
+        // A write that does not name an effect keeps the stored one. The Studio's push renders
+        // the colours and knows nothing of this choice, so it must not undo an admin's.
+        String effect = theme.effect() != null ? theme.effect()
+                : existing.map(DomainTheme::effect).orElse(DomainTheme.THEME_EFFECT);
         return repo.upsert(new DomainTheme(
-                target, theme.preset(), theme.ramp(), theme.style(), theme.decor(),
+                target, theme.preset(), theme.ramp(), theme.style(), theme.decor(), effect,
                 theme.primaryHex(), theme.secondaryHex(), actor, css, by));
     }
 
@@ -198,6 +216,6 @@ public class DomainThemeService {
     static DomainTheme meshFallback() {
         return new DomainTheme(DomainTheme.MESH_DEFAULT, "dark",
                 DomainTheme.DEFAULT_RAMP, DomainTheme.DEFAULT_STYLE, DomainTheme.DEFAULT_DECOR,
-                null, null, null);
+                null, null, null).withEffect(DomainTheme.THEME_EFFECT);
     }
 }
