@@ -6,7 +6,7 @@
             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
 
     <!--
-      520: the admin Network page's Local view and its time window (hugmesh-generator#1575).
+      530: the admin Network page's Local view and its time window (hugmesh-generator#1575).
       TELEMETRY only, like 510: nothing reads these tables to decide access.
 
         node_link_report — what a node last said about its own network: each interface
@@ -21,7 +21,7 @@
 
       The GRANTs are gated on dbms=postgresql (the tests also run on H2). Additive; appended LAST.
     -->
-    <changeSet id="520-node-link-report" author="hugmesh">
+    <changeSet id="530-node-link-report" author="hugmesh">
         <comment>Node-reported interfaces and probes (telemetry).</comment>
         <createTable tableName="node_link_report">
             <column name="machine_key_fp" type="varchar(128)">
@@ -41,7 +41,7 @@
         </createTable>
     </changeSet>
 
-    <changeSet id="520-network-sample" author="hugmesh">
+    <changeSet id="530-network-sample" author="hugmesh">
         <comment>Append-only network history for the Network page's time window (telemetry).</comment>
         <createTable tableName="network_sample">
             <!-- vpn | tor | link | probe -->
@@ -70,7 +70,7 @@
         </createIndex>
     </changeSet>
 
-    <changeSet id="520-network-history-grant" author="hugmesh">
+    <changeSet id="530-network-history-grant" author="hugmesh">
         <preConditions onFail="MARK_RAN" onError="MARK_RAN">
             <dbms type="postgresql"/>
         </preConditions>

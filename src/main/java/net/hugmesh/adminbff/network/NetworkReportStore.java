@@ -13,9 +13,9 @@ import java.util.List;
 
 /**
  * The telemetry tables of the admin Network page (hugmesh-generator#1575): changeset 510's
- * {@code tor_node_health} and {@code vpn_node_report} and changeset 520's
+ * {@code tor_node_health} and {@code vpn_node_report} and changeset 530's
  * {@code node_link_report}, one row per fingerprint that each report REPLACES (stamping
- * {@code reported_at}), and changeset 520's append-only {@code network_sample} history.
+ * {@code reported_at}), and changeset 530's append-only {@code network_sample} history.
  */
 @Repository
 public class NetworkReportStore {

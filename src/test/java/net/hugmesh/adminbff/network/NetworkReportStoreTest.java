@@ -76,7 +76,7 @@ class NetworkReportStoreTest {
         assertThat(r.reportedAt()).isNotNull();
     }
 
-    // ── changeset 520 ──────────────────────────────────────────────────────────
+    // ── changeset 530 ──────────────────────────────────────────────────────────
 
     @Test
     void links_insertThenReplace_oneRow_listsRoundTrip() {

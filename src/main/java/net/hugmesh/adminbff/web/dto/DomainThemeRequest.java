@@ -1,5 +1,7 @@
 package net.hugmesh.adminbff.web.dto;
 
+import net.hugmesh.adminbff.theme.DomainTheme;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -60,6 +62,18 @@ public record DomainThemeRequest(
         @Pattern(regexp = "^(none|uwu|arrows|terminal|sparkle)?$",
                 message = "decor must be one of none, uwu, arrows, terminal, sparkle")
         String decor,
+
+        /*
+         * The page's background effect, apart from the preset's own. Closed set: the ids the
+         * pages can draw, or 'theme' to use the preset's own effect.
+         *
+         * OMITTED MEANS "keep what is stored", unlike decor. The Studio's push has no such
+         * field, and re-rendering the colours must not undo an admin's choice of effect.
+         * 'theme' is how a client switches the separate choice off.
+         */
+        @Pattern(regexp = "^(?:" + DomainTheme.THEME_EFFECT + "|" + DomainTheme.EFFECT_REGEX + ")?$",
+                message = "effect must be 'theme' or one of the known background effects")
+        String effect,
 
         /* Optional hand-picked overrides; null/blank means "use the preset's colours". */
         @Pattern(regexp = "^(#[0-9A-Fa-f]{6})?$",
