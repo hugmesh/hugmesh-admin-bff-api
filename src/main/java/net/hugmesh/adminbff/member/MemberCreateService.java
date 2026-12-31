@@ -146,13 +146,17 @@ public class MemberCreateService {
             if (picture != null && !picture.isBlank()) {
                 user.put("avatar", picture);
             }
-            return notLinked(discordId).then(checkName(name)).then(Mono.defer(() -> post(user)))
-                    .then(Mono.defer(() -> addRoles(name, roles)).onErrorResume(e -> deleteLinked(name, discordId)
-                            .onErrorResume(again -> Mono.empty()).then(Mono.<Void>error(e))))
-                    .doOnSuccess(v -> log.info("[member-create] prepared {}/{} for a Discord account, {} role(s)",
-                            organization, name, roles.size()))
-                    .thenReturn(new Linked(name, roles));
+            return addLinked(user, name, discordId, roles);
         });
+    }
+
+    private Mono<Linked> addLinked(Map<String, Object> user, String name, String discordId, List<String> roles) {
+        return notLinked(discordId).then(checkName(name)).then(Mono.defer(() -> post(user)))
+                .then(Mono.defer(() -> addRoles(name, roles)).onErrorResume(e -> deleteLinked(name, discordId)
+                        .onErrorResume(again -> Mono.empty()).then(Mono.<Void>error(e))))
+                .doOnSuccess(v -> log.info("[member-create] prepared {}/{} for a Discord account, {} role(s)",
+                        organization, name, roles.size()))
+                .thenReturn(new Linked(name, roles));
     }
 
     /** Casdoor's own id of an account that is linked to this Discord person; empty when there is no such account. */
@@ -176,17 +180,19 @@ public class MemberCreateService {
     private Mono<Void> notLinked(String discordId) {
         return http.get().uri(u -> u.path("/api/get-users").queryParam("owner", organization)
                         .queryParam("field", DISCORD_LINK).queryParam("value", discordId).build())
-                .retrieve().bodyToMono(Map.class).flatMap(b -> {
-                    if (!"ok".equals(b.get("status"))) {
-                        return Mono.<Void>error(ApiException.serviceUnavailable("the sign-in service did not answer; try again"));
-                    }
-                    for (Object o : b.get("data") instanceof List<?> l ? l : List.of()) {
-                        if (o instanceof Map<?, ?> u && discordId.equals(u.get(DISCORD_LINK))) {
-                            return Mono.<Void>error(ApiException.conflict("already has the account '" + u.get("name") + "' here"));
-                        }
-                    }
-                    return Mono.<Void>empty();
-                });
+                .retrieve().bodyToMono(Map.class).flatMap(b -> refuseLinked(b, discordId));
+    }
+
+    private static Mono<Void> refuseLinked(Map<?, ?> found, String discordId) {
+        if (!"ok".equals(found.get("status"))) {
+            return Mono.error(ApiException.serviceUnavailable("the sign-in service did not answer; try again"));
+        }
+        for (Object o : found.get("data") instanceof List<?> l ? l : List.of()) {
+            if (o instanceof Map<?, ?> u && discordId.equals(u.get(DISCORD_LINK))) {
+                return Mono.error(ApiException.conflict("already has the account '" + u.get("name") + "' here"));
+            }
+        }
+        return Mono.empty();
     }
 
     /** What a password reset answers: the member, and the generated password when the caller typed none. */

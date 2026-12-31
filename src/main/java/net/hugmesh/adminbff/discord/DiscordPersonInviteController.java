@@ -113,11 +113,11 @@ public class DiscordPersonInviteController {
         List<DiscordPersonInviteService.Choice> people = body.people().stream()
                 .map(p -> new DiscordPersonInviteService.Choice(p.id(), p.username())).toList();
         String session = PrincipalSessionToken.of(cookie, authHeader);
-        return mfaStepUp.isFresh(session).flatMap(fresh -> {
-            if (!stepUp.isSatisfied(actor, token, fresh)) {
+        return mfaStepUp.isFresh(session).flatMap(mfaFresh -> {
+            if (!stepUp.isSatisfied(actor, token, mfaFresh)) {
                 return Mono.error(StepUpRequiredException.forRetryHeader(MemberCreateStepUpGate.STEP_UP_HEADER, "member creation"));
             }
-            Mono<Void> consume = fresh ? mfaStepUp.consume(session) : Mono.empty();
+            Mono<Void> consume = mfaFresh ? mfaStepUp.consume(session) : Mono.empty();
             return consume.then(Mono.defer(() -> service.prepare(domain(auth), roles(auth), auth.getName(), people, body.roles())))
                     .doOnSuccess(r -> record(auth, "admin.discord-person.prepare"));
         });

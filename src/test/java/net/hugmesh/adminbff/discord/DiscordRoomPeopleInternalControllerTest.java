@@ -36,8 +36,8 @@ class DiscordRoomPeopleInternalControllerTest {
 
     @Test
     void aRoomWithoutAChannelOrAMeshWithoutABridgeIsNotFound() {
-        assertThat(answering(404, "{}", "http://bridge").people("!a:hs").block().getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(answering(200, "{}", "").people("!a:hs").block().getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(answering(404, "{}", "http://bridge").people("!a:hs").block().getStatusCode().value()).isEqualTo(404);
+        assertThat(answering(200, "{}", "").people("!a:hs").block().getStatusCode().value()).isEqualTo(404);
     }
 
     @Test
