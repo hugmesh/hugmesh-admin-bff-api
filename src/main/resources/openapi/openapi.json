@@ -6864,6 +6864,111 @@
         }
       }
     },
+    "/bff/admin/discord-people" : {
+      "get" : {
+        "tags" : [ "discord-person-invite-controller" ],
+        "summary" : "People from Discord with a prepared account",
+        "operationId" : "discordPeopleInvited",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Row"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "discord-person-invite-controller" ],
+        "summary" : "Prepare accounts for chosen Discord people; nobody is told",
+        "operationId" : "discordPeoplePrepare",
+        "parameters" : [ {
+          "name" : "X-MemberCreate-StepUp",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Authorization",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "bff_session",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PrepareRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Result"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/discord-people/{userId}/message" : {
+      "post" : {
+        "tags" : [ "discord-person-invite-controller" ],
+        "summary" : "Send one invited person the one message they may get",
+        "operationId" : "discordPeopleMessage",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "[0-9]{1,20}",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
     "/bff/admin/device-storage-pools/{deviceId}/pools" : {
       "post" : {
         "tags" : [ "storage-pool-controller" ],
@@ -8896,6 +9001,36 @@
                   "type" : "object",
                   "additionalProperties" : {
                     "type" : "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/internal/discord-room-people" : {
+      "get" : {
+        "tags" : [ "discord-room-people-internal-controller" ],
+        "operationId" : "people",
+        "parameters" : [ {
+          "name" : "room",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "pattern" : "![^\\s]{1,254}",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
                   }
                 }
               }
@@ -11311,6 +11446,84 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/View"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/discord-people/{userId}" : {
+      "get" : {
+        "tags" : [ "discord-person-invite-controller" ],
+        "summary" : "One person by their Discord id",
+        "operationId" : "discordPeopleFind",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "[0-9]{1,20}",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Person"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "discord-person-invite-controller" ],
+        "summary" : "Take an invitation back, with its unused account",
+        "operationId" : "discordPeopleWithdraw",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "[0-9]{1,20}",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        }
+      }
+    },
+    "/bff/admin/discord-people/servers/{serverId}" : {
+      "get" : {
+        "tags" : [ "discord-person-invite-controller" ],
+        "summary" : "The people of a Discord server the bot is in",
+        "operationId" : "discordPeopleOfServer",
+        "parameters" : [ {
+          "name" : "serverId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "pattern" : "[0-9]{1,20}",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Person"
+                  }
                 }
               }
             }
@@ -16196,6 +16409,73 @@
           }
         }
       },
+      "PersonChoice" : {
+        "required" : [ "id" ],
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "minLength" : 1,
+            "pattern" : "[0-9]{1,20}",
+            "type" : "string"
+          },
+          "username" : {
+            "maxLength" : 31,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
+      "PrepareRequest" : {
+        "required" : [ "people" ],
+        "type" : "object",
+        "properties" : {
+          "people" : {
+            "maxItems" : 25,
+            "minItems" : 0,
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PersonChoice"
+            }
+          },
+          "roles" : {
+            "maxItems" : 12,
+            "minItems" : 0,
+            "type" : "array",
+            "items" : {
+              "pattern" : "[A-Z_]{1,30}",
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "Result" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "error" : {
+            "type" : "string"
+          }
+        }
+      },
+      "MessageRequest" : {
+        "required" : [ "text" ],
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }
+      },
       "AttachPoolRequest" : {
         "required" : [ "diskSerial", "poolPath" ],
         "type" : "object",
@@ -18382,6 +18662,53 @@
       },
       "ServerSentEventImageBuildEvent" : {
         "type" : "object"
+      },
+      "Row" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "joined" : {
+            "type" : "boolean"
+          },
+          "messaged" : {
+            "type" : "boolean"
+          },
+          "invitedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "Person" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "picture" : {
+            "type" : "string"
+          }
+        }
       },
       "LaneInfo" : {
         "type" : "object",
