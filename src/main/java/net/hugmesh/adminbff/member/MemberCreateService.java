@@ -116,85 +116,6 @@ public class MemberCreateService {
                 .thenReturn(new Created(name, generated ? pw : null, roles, true));
     }
 
-    /** Casdoor keeps the id of a "Custom" provider's account here, and that is what Discord is to it. */
-    static final String DISCORD_LINK = "custom";
-
-    /** An account made ahead of time for one Discord person. */
-    public record Linked(String username, List<String> roles) {
-        public Linked {
-            roles = List.copyOf(roles);
-        }
-    }
-
-    /**
-     * Prepare an account for somebody on Discord. It is linked to their Discord id from the start, so signing in with
-     * that Discord account opens it and nothing else does: it has no password. Never touches an account that exists:
-     * a taken name, or a Discord account that already has one here, is refused. All of it or nothing.
-     */
-    public Mono<Linked> createLinked(Set<String> actorRoles, String name, String displayName, String picture,
-                                     String discordId, List<String> asked) {
-        if (http == null) {
-            return Mono.error(ApiException.serviceUnavailable("account creation is not enabled (casdoor.admin.enabled=false)"));
-        }
-        if (name == null || !NAME.matcher(name).matches()) {
-            return Mono.error(ApiException.badRequest("choose a username of 3-31 characters: a-z, 0-9 and '-', starting with a letter"));
-        }
-        return Mono.defer(() -> {
-            List<String> roles = rolesFor(actorRoles, asked);
-            Map<String, Object> user = newUser(name, displayName, null);
-            user.put(DISCORD_LINK, discordId);
-            if (picture != null && !picture.isBlank()) {
-                user.put("avatar", picture);
-            }
-            return addLinked(user, name, discordId, roles);
-        });
-    }
-
-    private Mono<Linked> addLinked(Map<String, Object> user, String name, String discordId, List<String> roles) {
-        return notLinked(discordId).then(checkName(name)).then(Mono.defer(() -> post(user)))
-                .then(Mono.defer(() -> addRoles(name, roles)).onErrorResume(e -> deleteLinked(name, discordId)
-                        .onErrorResume(again -> Mono.empty()).then(Mono.<Void>error(e))))
-                .doOnSuccess(v -> log.info("[member-create] prepared {}/{} for a Discord account, {} role(s)",
-                        organization, name, roles.size()))
-                .thenReturn(new Linked(name, roles));
-    }
-
-    /** Casdoor's own id of an account that is linked to this Discord person; empty when there is no such account. */
-    public Mono<String> linkedId(String name, String discordId) {
-        if (http == null) {
-            return Mono.error(ApiException.serviceUnavailable("accounts cannot be read (casdoor.admin.enabled=false)"));
-        }
-        return http.get().uri(u -> u.path("/api/get-user").queryParam("id", organization + "/" + name).build())
-                .retrieve().bodyToMono(Map.class)
-                .flatMap(b -> b.get("data") instanceof Map<?, ?> d && discordId.equals(d.get(DISCORD_LINK))
-                        ? Mono.just(String.valueOf(d.get("id"))) : Mono.empty());
-    }
-
-    /** Remove a prepared account. Only one that is linked to this very Discord person; the caller knows it is unused. */
-    public Mono<Void> deleteLinked(String name, String discordId) {
-        return linkedId(name, discordId).flatMap(id -> http.post().uri("/api/delete-user")
-                .bodyValue(Map.of("owner", organization, "name", name, "id", id)).retrieve().bodyToMono(Map.class)
-                .flatMap(r -> requireOk("delete-user", r)));
-    }
-
-    private Mono<Void> notLinked(String discordId) {
-        return http.get().uri(u -> u.path("/api/get-users").queryParam("owner", organization)
-                        .queryParam("field", DISCORD_LINK).queryParam("value", discordId).build())
-                .retrieve().bodyToMono(Map.class).flatMap(b -> refuseLinked(b, discordId));
-    }
-
-    private static Mono<Void> refuseLinked(Map<?, ?> found, String discordId) {
-        if (!"ok".equals(found.get("status"))) {
-            return Mono.error(ApiException.serviceUnavailable("the sign-in service did not answer; try again"));
-        }
-        for (Object o : found.get("data") instanceof List<?> l ? l : List.of()) {
-            if (o instanceof Map<?, ?> u && discordId.equals(u.get(DISCORD_LINK))) {
-                return Mono.error(ApiException.conflict("already has the account '" + u.get("name") + "' here"));
-            }
-        }
-        return Mono.empty();
-    }
-
     /** What a password reset answers: the member, and the generated password when the caller typed none. */
     public record Reset(String username, String password, boolean mustChangePassword) {}
 
@@ -383,30 +304,21 @@ public class MemberCreateService {
     }
 
     private Mono<Void> addUser(String name, String email, String password) {
-        Map<String, Object> user = newUser(name, name, email);
-        user.put("password", password);
-        user.put("passwordType", PASSWORD_TYPE);
-        user.put("properties", Map.of(MUST_CHANGE, "1"));
-        return post(user);
-    }
-
-    private Map<String, Object> newUser(String name, String displayName, String email) {
         Map<String, Object> user = new LinkedHashMap<>();
         user.put("owner", organization);
         user.put("name", name);
-        user.put("displayName", displayName == null || displayName.isBlank() ? name : displayName);
+        user.put("displayName", name);
         user.put("type", "normal-user");
         user.put("isAdmin", false);
+        user.put("password", password);
+        user.put("passwordType", PASSWORD_TYPE);
         user.put("email", email == null || email.isBlank() ? name + "@members.invalid" : email.trim());
         user.put("registerType", "Add User");
+        user.put("properties", Map.of(MUST_CHANGE, "1"));
         user.put("needUpdatePassword", true);
         if (signupApplication != null && !signupApplication.isBlank()) {
             user.put("signupApplication", signupApplication);
         }
-        return user;
-    }
-
-    private Mono<Void> post(Map<String, Object> user) {
         return http.post().uri("/api/add-user").bodyValue(user).retrieve().bodyToMono(Map.class)
                 .flatMap(r -> requireOk("add-user", r));
     }
