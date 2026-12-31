@@ -55,4 +55,13 @@ class PipeMetricsClientTest {
         assertThat(PipeMetricsClient.nameOf("hugmesh-user-bff-api")).isEqualTo("Member service");
         assertThat(PipeMetricsClient.nameOf("svc-x")).isEqualTo("svc-x");
     }
+
+    @Test
+    void combine_noSeriesIsAbsent_noErrorSeriesIsZero_meanIsSecondsOverRequests() {
+        Map<String, PipeMetricsClient.Rates> r = PipeMetricsClient.combine(List.of("a", "b", "c"),
+                Map.of("a", 10.0, "c", 0.0), Map.of(), Map.of("a", 0.5));
+        assertThat(r).containsOnlyKeys("a", "c");
+        assertThat(r.get("a")).isEqualTo(new PipeMetricsClient.Rates(10.0, 0.0, 0.05));
+        assertThat(r.get("c")).isEqualTo(new PipeMetricsClient.Rates(0.0, null, null));
+    }
 }

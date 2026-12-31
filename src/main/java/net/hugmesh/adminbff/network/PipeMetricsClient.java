@@ -117,19 +117,23 @@ public class PipeMetricsClient {
         Mono<Map<String, Double>> err = query(by + "(rate(http_server_requests_seconds_count{" + sel
                 + ",status=~\"5..\"}" + w + "))");
         Mono<Map<String, Double>> sum = query(by + "(rate(http_server_requests_seconds_sum{" + sel + "}" + w + "))");
-        return Mono.zip(req, err, sum).map(t -> {
-            Map<String, Rates> out = new LinkedHashMap<>();
-            for (String app : services) {
-                Double r = t.getT1().get(app);
-                if (r == null) {
-                    continue;
-                }
-                Double e = t.getT2().getOrDefault(app, r > 0 ? 0.0 : null);
-                Double s = t.getT3().get(app);
-                out.put(app, new Rates(r, e, s == null || r <= 0 ? null : s / r));
+        return Mono.zip(req, err, sum).map(t -> combine(services, t.getT1(), t.getT2(), t.getT3()));
+    }
+
+    /** Per service: requests, 5xx (0 when there were requests but no 5xx series) and mean seconds. */
+    static Map<String, Rates> combine(List<String> services, Map<String, Double> requests,
+                                      Map<String, Double> errors, Map<String, Double> seconds) {
+        Map<String, Rates> out = new LinkedHashMap<>();
+        for (String app : services) {
+            Double r = requests.get(app);
+            if (r == null) {
+                continue;
             }
-            return out;
-        });
+            Double e = errors.getOrDefault(app, r > 0 ? 0.0 : null);
+            Double s = seconds.get(app);
+            out.put(app, new Rates(r, e, s == null || r <= 0 ? null : s / r));
+        }
+        return out;
     }
 
     /** One instant query: {@code label value -> number}; a series that is not a number is skipped. */
