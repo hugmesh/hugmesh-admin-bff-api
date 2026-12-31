@@ -2,6 +2,7 @@ package net.hugmesh.adminbff.network;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -25,6 +26,7 @@ public class NetworkHistoryPurge {
     private final NetworkReportStore store;
     private final Clock clock;
 
+    @Autowired
     public NetworkHistoryPurge(NetworkReportStore store) {
         this(store, Clock.systemUTC());
     }
