@@ -46,7 +46,7 @@ public class DiscordBridgeClient {
                                @Value("${discord-bridge.base-url:}") String baseUrl,
                                @Value("${discord-bridge.admin-token:}") String adminToken) {
         this.http = baseUrl.isBlank() || adminToken.isBlank() ? null
-                : builder.clone().baseUrl(baseUrl).defaultHeader("Authorization", "Bearer " + adminToken).build();
+                : builder.clone().codecs(c -> c.defaultCodecs().maxInMemorySize(4 * 1024 * 1024)).baseUrl(baseUrl).defaultHeader("Authorization", "Bearer " + adminToken).build();
     }
 
     public boolean configured() {
@@ -69,6 +69,21 @@ public class DiscordBridgeClient {
         return http.get().uri("/admin/v1/servers/{s}/members/{u}", serverId, userId)
                 .retrieve().bodyToMono(JSON).timeout(TIMEOUT)
                 .map(body -> Boolean.TRUE.equals(body.get("member"))).defaultIfEmpty(false);
+    }
+
+    /**
+     * Who on Discord can read the channel behind a Matrix room, as the bridge tells it. Empty when this mesh has no
+     * bridge or the room is not connected to a channel.
+     */
+    public Mono<Map<String, Object>> roomPeople(String roomId) {
+        if (!configured()) {
+            return Mono.empty();
+        }
+        return http.get().uri(b -> b.path("/admin/v1/people").queryParam("room", "{room}").build(roomId))
+                .exchangeToMono(r -> r.statusCode().is2xxSuccessful() ? r.bodyToMono(JSON)
+                        : r.releaseBody().then(r.statusCode().value() == 404 ? Mono.empty()
+                                : Mono.error(new ApiException(HttpStatus.BAD_GATEWAY, "the Discord bridge did not answer"))))
+                .timeout(TIMEOUT);
     }
 
     /** Post one message as the bot. The bridge's own reason is passed on when it refuses. */
