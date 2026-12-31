@@ -40,7 +40,7 @@ class DomainThemeCssServingTest {
 
     @BeforeEach
     void wire() {
-        service = new DomainThemeService(repo);
+        service = new DomainThemeService(repo, new net.hugmesh.commons.security.DomainRegistry("", ""));
     }
 
     @BeforeEach

@@ -63,14 +63,21 @@ class DomainThemeSurfaceControllerTest {
     }
 
     @Test
-    void anOmittedDomainResolvesTheMeshDefault() {
-        when(service.resolve(any())).thenReturn(Mono.just(row(DomainTheme.MESH_DEFAULT, "dark")));
+    void anOmittedDomainIsPickedByTheRequestsHost() {
+        when(service.resolveForHost("brandx.test:8443")).thenReturn(Mono.just(rendered("brandx", ":root:root { --sd-accent: #88c0d0; }")));
 
-        web.get().uri("/bff/public/theme")
+        web.get().uri("/bff/public/theme.css").header("Host", "brandx.test:8443")
                 .exchange().expectStatus().isOk()
-                .expectBody().jsonPath("$.preset").isEqualTo("dark");
+                .expectBody(String.class).value(b -> assertThat(b).contains("#88c0d0"));
+        web.get().uri("/bff/public/theme").header("Host", "brandx.test:8443")
+                .exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.preset").isEqualTo("nord");
 
-        verify(service).resolve(null);
+        // A gateway that rewrites Host says the browser's in X-Forwarded-Host.
+        web.get().uri("/bff/public/theme.css").header("Host", "admin-bff.svc:8080")
+                .header("X-Forwarded-Host", "brandx.test:8443")
+                .exchange().expectStatus().isOk()
+                .expectBody(String.class).value(b -> assertThat(b).contains("#88c0d0"));
     }
 
     @Test

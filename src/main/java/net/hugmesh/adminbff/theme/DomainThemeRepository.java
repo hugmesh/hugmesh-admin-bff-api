@@ -48,6 +48,32 @@ public class DomainThemeRepository {
             FROM domain_theme WHERE domain = :domain
             """;
 
+    /**
+     * The theme for a request host. {@code d} is the registered domain the host is, or is a
+     * subdomain of (the longest match, the same rule as the per-domain favicon). A theme row may
+     * be keyed by the web domain (a superadmin typed it), by the brand (what a domain admin's own
+     * scope is), or, on a mesh with one sign-in issuer, by that issuer's "default" brand. The most
+     * specific row wins. A disabled domain's own rows are not used.
+     */
+    private static final String SELECT_FOR_HOST = """
+            WITH d AS (
+                SELECT cluster_domain, brand, enabled
+                FROM domain_registry
+                WHERE lower(cluster_domain) = :host
+                   OR right(:host, length(cluster_domain) + 1) = '.' || lower(cluster_domain)
+                ORDER BY length(cluster_domain) DESC
+                LIMIT 1)
+            SELECT t.domain, t.preset, t.ramp, t.style, t.decor, t.effect, t.primary_hex,
+                   t.secondary_hex, t.updated_by, t.rendered_css, t.rendered_by
+            FROM domain_theme t LEFT JOIN d ON d.enabled
+            WHERE lower(t.domain) = lower(d.cluster_domain)
+               OR t.domain = d.brand
+               OR (:single AND t.domain = 'default')
+            ORDER BY CASE WHEN lower(t.domain) = lower(d.cluster_domain) THEN 0
+                          WHEN t.domain = d.brand THEN 1 ELSE 2 END
+            LIMIT 1
+            """;
+
     private final R2dbcEntityTemplate template;
 
     public DomainThemeRepository(R2dbcEntityTemplate template) {
@@ -65,6 +91,16 @@ public class DomainThemeRepository {
     public Mono<DomainTheme> findByDomain(String domain) {
         return template.getDatabaseClient().sql(SELECT_ONE)
                 .bind("domain", DomainTheme.normalizeDomain(domain))
+                .map(DomainThemeRepository::map)
+                .one();
+    }
+
+    /** The row for a request host, or empty: see {@link #SELECT_FOR_HOST}. {@code host} is already
+     *  normalised (lower case, no port). */
+    Mono<DomainTheme> findForHost(String host, boolean singleIssuer) {
+        return template.getDatabaseClient().sql(SELECT_FOR_HOST)
+                .bind("host", host)
+                .bind("single", singleIssuer)
                 .map(DomainThemeRepository::map)
                 .one();
     }
