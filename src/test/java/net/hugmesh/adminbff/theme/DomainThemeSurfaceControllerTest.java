@@ -85,10 +85,30 @@ class DomainThemeSurfaceControllerTest {
                 .expectBody().jsonPath("$.decor").isEqualTo("uwu");
     }
 
+    @Test
+    void aChosenEffectIsServedAndChangesTheEtag() {
+        String css = ":root:root { --sd-accent: #88c0d0; }";
+        when(service.resolve(any())).thenReturn(Mono.just(rendered("brandx", css)));
+        String before = web.get().uri("/bff/public/theme.css?domain=brandx")
+                .exchange().expectStatus().isOk()
+                .returnResult(String.class).getResponseHeaders().getETag();
+
+        when(service.resolve(any())).thenReturn(Mono.just(rendered("brandx", css).withEffect("canvas-stars")));
+        String after = web.get().uri("/bff/public/theme.css?domain=brandx")
+                .exchange().expectStatus().isOk()
+                .expectBody(String.class).value(b -> assertThat(b).contains("--sd-bg-effect: canvas-stars;"))
+                .returnResult().getResponseHeaders().getETag();
+        assertThat(after).isNotEqualTo(before);
+
+        web.get().uri("/bff/public/theme?domain=brandx")
+                .exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.effect").isEqualTo("canvas-stars");
+    }
+
     // ── the stylesheet endpoint ─────────────────────────────────────────
 
     private static DomainTheme rendered(String domain, String css) {
-        return new DomainTheme(domain, "nord", "dusk", "sharp", "none", null, null, "admin@x",
+        return new DomainTheme(domain, "nord", "dusk", "sharp", "none", null, null, null, "admin@x",
                 css, "studio");
     }
 

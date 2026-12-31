@@ -129,8 +129,12 @@ public class DomainThemeService {
             css = existing.get().renderedCss();
             by = existing.get().renderedBy();
         }
+        // A write that does not name an effect keeps the stored one. The Studio's push renders
+        // the colours and knows nothing of this choice, so it must not undo an admin's.
+        String effect = theme.effect() != null ? theme.effect()
+                : existing.map(DomainTheme::effect).orElse(DomainTheme.THEME_EFFECT);
         return repo.upsert(new DomainTheme(
-                target, theme.preset(), theme.ramp(), theme.style(), theme.decor(),
+                target, theme.preset(), theme.ramp(), theme.style(), theme.decor(), effect,
                 theme.primaryHex(), theme.secondaryHex(), actor, css, by));
     }
 
@@ -198,6 +202,6 @@ public class DomainThemeService {
     static DomainTheme meshFallback() {
         return new DomainTheme(DomainTheme.MESH_DEFAULT, "dark",
                 DomainTheme.DEFAULT_RAMP, DomainTheme.DEFAULT_STYLE, DomainTheme.DEFAULT_DECOR,
-                null, null, null);
+                null, null, null).withEffect(DomainTheme.THEME_EFFECT);
     }
 }

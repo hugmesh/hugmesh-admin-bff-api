@@ -291,6 +291,40 @@ class DomainThemeAdminControllerTest {
         verify(service, never()).set(any(), any(), anyString());
     }
 
+    // ── the background effect ───────────────────────────────────────────
+
+    @Test
+    void everyKnownEffectReachesTheService_andAnOmittedOneIsLeftUnsaid() {
+        when(service.set(any(DomainTheme.class), any(PrincipalDomain.class), anyString()))
+                .thenReturn(Mono.just(row("brandx")));
+        for (String effect : new String[] {"theme", "gradient", "none", "vanta-fog", "vanta-waves", "vanta-net",
+                "vanta-globe", "canvas-stars", "canvas-bubbles", "canvas-hearts", "canvas-sparkles", "canvas-snow",
+                "canvas-rain", "canvas-aurora", "canvas-grid"}) {
+            asAdmin().put().uri("/bff/admin/themes/brandx").contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"preset\":\"nord\",\"effect\":\"" + effect + "\"}")
+                    .exchange().expectStatus().isOk();
+            verify(service).set(org.mockito.ArgumentMatchers.argThat(t -> effect.equals(t.effect())),
+                    any(PrincipalDomain.class), anyString());
+        }
+
+        asAdmin().put().uri("/bff/admin/themes/brandx").contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(VALID_BODY)
+                .exchange().expectStatus().isOk();
+        verify(service).set(org.mockito.ArgumentMatchers.argThat(t -> t.effect() == null),
+                any(PrincipalDomain.class), anyString());
+    }
+
+    @Test
+    void anUnknownEffectIs400() {
+        for (String effect : new String[] {"vanta-birds", "canvas-snow;}", "fog"}) {
+            asAdmin().put().uri("/bff/admin/themes/brandx").contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{\"preset\":\"nord\",\"effect\":\"" + effect + "\"}")
+                    .exchange().expectStatus().isBadRequest()
+                    .expectBody().jsonPath("$.fields.effect").exists();
+        }
+        verify(service, never()).set(any(), any(), anyString());
+    }
+
     @Test
     void listIsScopedByTheCallersOwnPrincipal() {
         when(service.list(any(PrincipalDomain.class)))

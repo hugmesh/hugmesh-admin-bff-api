@@ -59,10 +59,11 @@ public class DomainThemeSurfaceController {
      * cannot promise that, and the operator would see the default chrome flicker on
      * every navigation.
      *
-     * <p>This endpoint only ever SERVES BYTES. It does not derive anything — the colour
+     * <p>This endpoint only ever SERVES BYTES, plus the chosen background effect as one literal
+     * token ({@link DomainTheme#servedCss}). It does not derive anything — the colour
      * maths has exactly one implementation, in the Studio's Python, and a second one here
      * would drift until the admin UI showed one theme and the page rendered another.
-     * A domain with no render yet gets EMPTY CSS, which is exactly what the existing
+     * A domain with no render yet (and no effect chosen) gets EMPTY CSS, which is exactly what the existing
      * entrypoint hook writes when {@code SNAP_THEME_CSS} is unset: every
      * {@code var(--sd-*, <literal>)} falls back and the shipped chrome renders
      * byte-identically. Un-themed, never half-themed.
@@ -73,7 +74,7 @@ public class DomainThemeSurfaceController {
             @RequestParam(required = false)
             @Size(max = 255, message = "domain is too long")
             String domain) {
-        return service.resolve(domain).map(t -> cssResponse(t.renderedCss() == null ? "" : t.renderedCss()));
+        return service.resolve(domain).map(t -> cssResponse(t.servedCss()));
     }
 
     private static ResponseEntity<String> cssResponse(String css) {
