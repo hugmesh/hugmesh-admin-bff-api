@@ -40,7 +40,7 @@ class DomainThemeResolutionTest {
 
     @BeforeEach
     void wire() {
-        service = new DomainThemeService(repo, new net.hugmesh.commons.security.DomainRegistry("", ""));
+        service = new DomainThemeService(repo);
     }
 
     @BeforeEach

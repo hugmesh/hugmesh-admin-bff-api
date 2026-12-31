@@ -12,9 +12,6 @@ import net.hugmesh.commons.security.PrincipalDomain;
  * because that derivation has already been corrected twice (the --sd-/--hug- prefix
  * bug, and accent text falling below AA on the lighter ramps).
  *
- * <p>The background effect is a fifth choice, kept apart from those four because it is not
- * part of the render (see {@link #servedCss}).
- *
  * <p>EVERY axis has to be here, not just the ones that pick colours. An axis the renderer
  * knows about and this record does not is worse than an unsupported axis: the stored
  * selection stops being able to reproduce the stored render, and {@link #sameSelection}
@@ -42,11 +39,6 @@ public record DomainTheme(
          * sparkle). Cosmetic, but part of the selection all the same: it changes the
          * rendered sheet, so a cache keyed on the selection has to see it change. */
         String decor,
-        /* The page's background effect, chosen apart from the preset's own: one of EFFECTS,
-         * or THEME_EFFECT for "whatever the preset brings". Null only on a WRITE, where it
-         * means "this caller did not say" (the Studio's push has no such field) and the
-         * stored choice is kept. See servedCss for why it is not part of sameSelection. */
-        String effect,
         String primaryHex,
         String secondaryHex,
         String updatedBy,
@@ -69,19 +61,6 @@ public record DomainTheme(
      *  chrome this axis replaced appended ' UwU' to every nav link with no way to remove
      *  it, and pseudo-element {@code content} is read aloud by screen readers. */
     public static final String DEFAULT_DECOR = "none";
-
-    /** No separate choice: the preset's own effect applies. The default. */
-    public static final String THEME_EFFECT = "theme";
-
-    /** The effects the pages can draw, as {@code --sd-bg-effect} spells them
-     *  ({@code theme.BG_EFFECTS} in hugmesh-generator; {@code background.types.ts} and
-     *  {@code canvas-effects.ts} in the host shell and login-ui). A page that does not know
-     *  a value draws the plain gradient, so an older page is never broken by a newer one. */
-    public static final String EFFECT_REGEX =
-            "gradient|none|vanta-(?:fog|waves|net|globe)"
-                    + "|canvas-(?:stars|bubbles|hearts|sparkles|snow|rain|aurora|grid)";
-
-    private static final java.util.regex.Pattern EFFECTS = java.util.regex.Pattern.compile(EFFECT_REGEX);
 
     /** The storage key for the MESH DEFAULT — the row every domain without one of its
      *  own inherits. Empty, because no real domain can be blank: {@code DomainRegistry}
@@ -124,7 +103,6 @@ public record DomainTheme(
         // to the point sameSelection has to compare an omitted decor against a stored one
         // without a null-vs-"none" distinction that means nothing to the renderer.
         decor = (decor == null || decor.isBlank()) ? DEFAULT_DECOR : decor.trim();
-        effect = blankToNull(effect);
         primaryHex = blankToNull(primaryHex);
         secondaryHex = blankToNull(secondaryHex);
         renderedCss = blankToNull(renderedCss);
@@ -136,38 +114,10 @@ public record DomainTheme(
      *
      *  <p>{@code decor} is a required argument here rather than an overload that defaults
      *  it, because "the axis was left out of a call and quietly became its default" is the
-     *  precise failure this constructor's shorter predecessor allowed. {@code effect} is left
-     *  unsaid here, which keeps the stored choice rather than resetting it. */
+     *  precise failure this constructor's shorter predecessor allowed. */
     public DomainTheme(String domain, String preset, String ramp, String style, String decor,
                        String primaryHex, String secondaryHex, String updatedBy) {
-        this(domain, preset, ramp, style, decor, null, primaryHex, secondaryHex, updatedBy, null, null);
-    }
-
-    /** This theme with another background effect; everything else, the render included, stays. */
-    public DomainTheme withEffect(String newEffect) {
-        return new DomainTheme(domain, preset, ramp, style, decor, newEffect, primaryHex, secondaryHex,
-                updatedBy, renderedCss, renderedBy);
-    }
-
-    /**
-     * The stylesheet a page is given: the stored render, then the chosen background effect.
-     *
-     * <p>The effect is a literal token and involves no colour maths, so it can be added here
-     * without becoming a second implementation of the derivation. That is also why it is not
-     * in {@link #sameSelection}: it is never inside {@code renderedCss}, so changing it cannot
-     * make the render stale, and an admin can switch the effect without losing the colours.
-     *
-     * <p>Same {@code :root:root} selector as the render and placed after it, so it wins over
-     * the preset's own effect. Both prefixes, because the pages read both. A value outside
-     * {@link #EFFECT_REGEX} (a row written by some other path) is never put into the CSS.
-     */
-    public String servedCss() {
-        String css = renderedCss == null ? "" : renderedCss;
-        if (effect == null || !EFFECTS.matcher(effect).matches()) {
-            return css;
-        }
-        return css + (css.isEmpty() ? "" : "\n")
-                + ":root:root {\n  --sd-bg-effect: " + effect + ";\n  --hug-bg-effect: " + effect + ";\n}\n";
+        this(domain, preset, ramp, style, decor, primaryHex, secondaryHex, updatedBy, null, null);
     }
 
     /** Does {@code other} choose the same THEME as this? Compares the SELECTION only,
@@ -175,8 +125,7 @@ public record DomainTheme(
      *  cached stylesheet still valid?", and {@code updatedBy} changing does not repaint
      *  anything.
      *
-     *  <p>It must compare EVERY axis that reaches the RENDER ({@code effect} does not, see
-     *  {@link #servedCss}), including the merely
+     *  <p>It must compare EVERY axis that reaches the stylesheet, including the merely
      *  decorative ones. Omitting {@code decor} here was not a cosmetic gap: a domain the
      *  Studio had rendered with {@code uwu} answered "same selection" to every later save
      *  of the same colours, so the decorated sheet survived writes that were meant to
