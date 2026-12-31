@@ -176,6 +176,21 @@ discord-bridge:
   base-url: "${DISCORD_BRIDGE_BASE_URL:}"
   admin-token: "${DISCORD_BRIDGE_ADMIN_TOKEN:}"
 
+# The admin Network page's Service pipes view (hugmesh-generator#1575, phase 3): a
+# Prometheus-compatible query API (GET <query-url>/api/v1/query), read by this BFF only. DARK by
+# default: blank means the view says "not connected". The mesh has no Prometheus today (the
+# optional observability app is Uptrace; whether and where it serves this API is a live check).
+# header-name / header-value add one header to every query, for an endpoint that wants a token.
+# services is the app-label list to show (empty = the built-in core services); app-label is the
+# label that names a service in the http_server_requests_seconds series.
+network:
+  pipes:
+    query-url: ${NETWORK_PIPES_QUERY_URL:}
+    header-name: ${NETWORK_PIPES_HEADER_NAME:}
+    header-value: ${NETWORK_PIPES_HEADER_VALUE:}
+    services: ${NETWORK_PIPES_SERVICES:}
+    app-label: ${NETWORK_PIPES_APP_LABEL:app}
+
 matrix-admin:
   enabled: "${MATRIX_ADMIN_DEACTIVATE_ENABLED:false}"
   base-url: "${MATRIX_ADMIN_DEACTIVATE_BASE_URL:http://tuwunel.hugmesh-backend.svc.cluster.local:8008}"

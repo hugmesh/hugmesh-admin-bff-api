@@ -282,11 +282,13 @@ public class SecurityConfig {
         // dedicated Casdoor client-credentials machine role, ROLE_NODE_REPORT, one client per
         // device, so a node no longer needs the mesh-wide X-Internal-Token (a stolen node would
         // otherwise hold ROLE_SERVICE on every /bff/internal/** endpoint). The role is valid for
-        // EXACTLY these two POSTs and nothing else under /bff/internal/**: every other internal
+        // EXACTLY these POSTs and nothing else under /bff/internal/**: every other internal
         // path still falls to the SERVICE rule below. SERVICE stays admitted here so the existing
         // shared-token callers and the dev/unarmed paths keep working. MUST precede the
-        // /bff/internal/** rule (first-match-wins).
-        ex.pathMatchers(HttpMethod.POST, "/bff/internal/device-enrollment/self-report", "/bff/internal/tor/onions")
+        // /bff/internal/** rule (first-match-wins). The third, the node's link report for the
+        // admin Network page (hugmesh-generator#1575), is the same kind of node telemetry.
+        ex.pathMatchers(HttpMethod.POST, "/bff/internal/device-enrollment/self-report", "/bff/internal/tor/onions",
+                        "/bff/internal/network/links")
                 .hasAnyRole("SERVICE", "NODE_REPORT");
         // Moderation delegate — mod-bff's OWN narrow machine login (hugmesh-admin-bff-api#110,
         // operator answer B). mod-bff writes a moderator's ban / domain-lock here with a Casdoor

@@ -33,6 +33,8 @@ class NetworkReportStoreTest {
     void clear() {
         db.sql("DELETE FROM tor_node_health").fetch().rowsUpdated().block();
         db.sql("DELETE FROM vpn_node_report").fetch().rowsUpdated().block();
+        db.sql("DELETE FROM node_link_report").fetch().rowsUpdated().block();
+        db.sql("DELETE FROM network_sample").fetch().rowsUpdated().block();
         store = new NetworkReportStore(db);
     }
 
@@ -72,5 +74,47 @@ class NetworkReportStoreTest {
         assertThat(r.rxBytes()).isNull();
         assertThat(r.txBytes()).isNull();
         assertThat(r.reportedAt()).isNotNull();
+    }
+
+    // ── changeset 530 ──────────────────────────────────────────────────────────
+
+    @Test
+    void links_insertThenReplace_oneRow_listsRoundTrip() {
+        NodeLinkReport first = new NodeLinkReport("fp-1",
+                List.of(new NodeLinkReport.Iface("eth0", "up", List.of("192.168.1.20/24"), 1000L, 1L, 2L, 0L, 0L)),
+                List.of(new NodeLinkReport.Probe("192.168.1.1", "gateway", 3, 3, 0.4)),
+                Instant.parse("2026-12-31T11:59:00Z"), null);
+        store.upsertLinks(first).block();
+        NodeLinkReport second = new NodeLinkReport("fp-1",
+                List.of(new NodeLinkReport.Iface("end0", null, List.of(), null, null, null, null, null)),
+                List.of(), null, null);
+        store.upsertLinks(second).block();
+        List<NodeLinkReport> all = store.listLinks().collectList().block();
+        assertThat(all).hasSize(1);
+        NodeLinkReport r = all.get(0);
+        assertThat(r.links()).isEqualTo(second.links());
+        assertThat(r.probes()).isEmpty();
+        assertThat(r.checkedAt()).isNull();
+        assertThat(r.reportedAt()).isNotNull();
+    }
+
+    @Test
+    void samples_appendQueryByKindAndTime_duplicateDropped_purgeOld() {
+        Instant t = Instant.parse("2026-12-31T12:00:00Z");
+        store.appendSamples(List.of(
+                new NetworkSample("link", "fp-1 eth0", t.minusSeconds(7200), true, 1L, 2L, 0L, null, null),
+                new NetworkSample("link", "fp-1 eth0", t.minusSeconds(60), true, 10L, 20L, 1L, null, null),
+                new NetworkSample("link", "fp-1 eth0", t.minusSeconds(60), false, 99L, 99L, 9L, null, null),
+                new NetworkSample("probe", "fp-1 10.0.0.1", t, true, null, null, null, 1.5, 33.3))).block();
+        List<NetworkSample> links = store.samples("link", t.minusSeconds(3600)).collectList().block();
+        assertThat(links).hasSize(1);
+        assertThat(links.get(0).rxBytes()).as("the first row at that instant is kept").isEqualTo(10L);
+        assertThat(links.get(0).up()).isTrue();
+        NetworkSample probe = store.samples("probe", t.minusSeconds(3600)).blockFirst();
+        assertThat(probe.rttMs()).isEqualTo(1.5);
+        assertThat(probe.lossPct()).isEqualTo(33.3);
+        assertThat(probe.rxBytes()).isNull();
+        assertThat(store.purgeBefore(t.minusSeconds(3600)).block()).isEqualTo(1L);
+        assertThat(store.samples("link", t.minusSeconds(86400)).collectList().block()).hasSize(1);
     }
 }

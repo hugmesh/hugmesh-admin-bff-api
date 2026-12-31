@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!--
+      530: the admin Network page's Local view and its time window (hugmesh-generator#1575).
+      TELEMETRY only, like 510: nothing reads these tables to decide access.
+
+        node_link_report — what a node last said about its own network: each interface
+                           (state, addresses, byte and error counters) and each probe it ran
+                           (target, packets sent and answered, round trip). One row per
+                           reporting fingerprint; each report REPLACES it. The two lists are
+                           stored as JSON text written by NetworkReportStore.
+        network_sample   — APPEND-ONLY history behind the 5 min / 1 h / 24 h window: one row
+                           each time a node reports a tunnel, an onion check, an interface or
+                           a probe. The key is (kind, subject, sampled_at); a duplicate is
+                           dropped. NetworkHistoryPurge deletes rows older than 25 hours.
+
+      The GRANTs are gated on dbms=postgresql (the tests also run on H2). Additive; appended LAST.
+    -->
+    <changeSet id="530-node-link-report" author="hugmesh">
+        <comment>Node-reported interfaces and probes (telemetry).</comment>
+        <createTable tableName="node_link_report">
+            <column name="machine_key_fp" type="varchar(128)">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_node_link_report"/>
+            </column>
+            <column name="links" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <column name="probes" type="text">
+                <constraints nullable="false"/>
+            </column>
+            <!-- When the NODE read its counters (its clock, capped at this BFF's now); NULL if unsaid. -->
+            <column name="checked_at" type="timestamp with time zone"/>
+            <column name="reported_at" type="timestamp with time zone" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="530-network-sample" author="hugmesh">
+        <comment>Append-only network history for the Network page's time window (telemetry).</comment>
+        <createTable tableName="network_sample">
+            <!-- vpn | tor | link | probe -->
+            <column name="kind" type="varchar(8)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- vpn: fp; tor: fp ' ' onion key; link: fp ' ' interface; probe: fp ' ' target -->
+            <column name="subject" type="varchar(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sampled_at" type="timestamp with time zone" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="up" type="boolean"/>
+            <column name="rx_bytes" type="bigint"/>
+            <column name="tx_bytes" type="bigint"/>
+            <column name="errors" type="bigint"/>
+            <column name="rtt_ms" type="double precision"/>
+            <column name="loss_pct" type="double precision"/>
+        </createTable>
+        <addPrimaryKey tableName="network_sample" columnNames="kind, subject, sampled_at"
+                       constraintName="pk_network_sample"/>
+        <createIndex tableName="network_sample" indexName="ix_network_sample_kind_time">
+            <column name="kind"/>
+            <column name="sampled_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="530-network-history-grant" author="hugmesh">
+        <preConditions onFail="MARK_RAN" onError="MARK_RAN">
+            <dbms type="postgresql"/>
+        </preConditions>
+        <comment>App role privileges (PG only).</comment>
+        <sql>GRANT SELECT, INSERT, UPDATE ON node_link_report TO adminbff_app</sql>
+        <sql>GRANT SELECT, INSERT, DELETE ON network_sample TO adminbff_app</sql>
+        <rollback>
+            <sql>REVOKE SELECT, INSERT, UPDATE ON node_link_report FROM adminbff_app</sql>
+            <sql>REVOKE SELECT, INSERT, DELETE ON network_sample FROM adminbff_app</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

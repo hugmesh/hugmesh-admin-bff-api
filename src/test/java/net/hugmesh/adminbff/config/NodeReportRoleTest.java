@@ -38,7 +38,7 @@ class NodeReportProbes {
 
 /**
  * ROLE_NODE_REPORT (hugmesh-generator#748, option A): the narrow machine role a node presents
- * instead of the shared {@code X-Internal-Token}. It is valid for exactly the two node-report
+ * instead of the shared {@code X-Internal-Token}. It is valid for exactly the three node-report
  * POSTs and refused on every other {@code /bff/internal/**} path, on the wrong method, and
  * anywhere outside the subtree. SERVICE keeps working on the two paths.
  */
@@ -73,7 +73,8 @@ class NodeReportRoleTest {
     static Stream<org.junit.jupiter.params.provider.Arguments> reportPaths() {
         return Stream.of(
                 arguments("/bff/internal/device-enrollment/self-report"),
-                arguments("/bff/internal/tor/onions"));
+                arguments("/bff/internal/tor/onions"),
+                arguments("/bff/internal/network/links"));
     }
 
     static Stream<org.junit.jupiter.params.provider.Arguments> otherInternalPaths() {
@@ -87,6 +88,8 @@ class NodeReportRoleTest {
                 arguments(HttpMethod.POST, "/bff/internal/oidc/first-login"),
                 arguments(HttpMethod.POST, "/bff/internal/device-registry/phone-ingest"),
                 arguments(HttpMethod.POST, "/bff/internal/tor/onions/extra"),
+                arguments(HttpMethod.POST, "/bff/internal/network/links/extra"),
+                arguments(HttpMethod.POST, "/bff/internal/network/other"),
                 arguments(HttpMethod.POST, "/bff/internal/device-enrollment/other"),
                 arguments(HttpMethod.GET, "/bff/internal/some-future-endpoint"));
     }

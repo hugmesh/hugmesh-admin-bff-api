@@ -790,4 +790,7 @@
     <!-- 520: accounts an administrator prepared for one Discord person each, and whether that person
          was written to (at most once). Additive; appended LAST. -->
     <include file="db/changelog/520-discord-person-invite.xml"/>
+    <!-- 530: node-reported interfaces and probes, and the append-only history behind the
+         Network page's time window (hugmesh-generator#1575). Telemetry only. Additive; appended LAST. -->
+    <include file="db/changelog/530-network-history.xml"/>
 </databaseChangeLog>

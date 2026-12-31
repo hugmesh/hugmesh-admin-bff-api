@@ -89,14 +89,20 @@ public final class NetworkViews {
      * @param rxBytes           bytes received; {@code null} if unsaid
      * @param txBytes           bytes sent; {@code null} if unsaid
      * @param reportedAt        when the node last reported
+     * @param history           the time window: share of reports up, bytes per second
      */
     public record Tunnel(String hostname, String domain, String state, String label, String outcome,
                          String interfaceName, Instant lastHandshakeAt, Long rxBytes, Long txBytes,
-                         Instant reportedAt) {
+                         Instant reportedAt, History history) {
     }
 
-    /** The VPN view: the mesh VPN's peers and the egress VPN tunnels. */
-    public record Vpn(Instant checkedAt, Source<Peer> headscale, Source<Tunnel> tunnels) {
+    /**
+     * The VPN view: the mesh VPN's peers and the egress VPN tunnels.
+     *
+     * @param window the time window the tunnels' {@link History} covers: {@code 5m}, {@code 1h}
+     *               or {@code 24h}
+     */
+    public record Vpn(Instant checkedAt, String window, Source<Peer> headscale, Source<Tunnel> tunnels) {
     }
 
     /**
@@ -109,9 +115,10 @@ public final class NetworkViews {
      * @param state     {@link #UP}, {@link #DEGRADED} (no fresh check) or {@link #DOWN}
      * @param label     the state in words
      * @param checkedAt when the node last checked it; {@code null} if never
+     * @param history   the time window: the share of checks that reached it
      */
     public record Onion(String hostname, String domain, boolean primary, String onion, String state,
-                        String label, Instant checkedAt) {
+                        String label, Instant checkedAt, History history) {
     }
 
     /**
@@ -126,10 +133,109 @@ public final class NetworkViews {
     }
 
     /** The Tor view: each onion's reachability and, for a SUPERADMIN, each node's client. */
-    public record Tor(Instant checkedAt, Source<Onion> onions, Source<TorClient> clients) {
+    public record Tor(Instant checkedAt, String window, Source<Onion> onions, Source<TorClient> clients) {
     }
 
-    /** A view whose source is not wired yet (Local, Service pipes). */
-    public record Pending(Instant checkedAt, Source<Object> source) {
+    /**
+     * What a time window adds to an item: figures from the stored history, each {@code null}
+     * when the history does not say (too few samples, or a source that does not report it).
+     * Never a made-up zero.
+     *
+     * @param window       {@code 5m}, {@code 1h} or {@code 24h}
+     * @param samples      how many reports the window holds
+     * @param upShare      the share of those reports that were up, 0 to 1
+     * @param rxBytesPerSec bytes received per second, from the counters
+     * @param txBytesPerSec bytes sent per second, from the counters
+     * @param errors       new errors counted in the window
+     * @param rttMs        the mean round trip
+     * @param lossPct      the mean packet loss, 0 to 100
+     */
+    public record History(String window, int samples, Double upShare, Double rxBytesPerSec,
+                          Double txBytesPerSec, Long errors, Double rttMs, Double lossPct) {
+    }
+
+    /**
+     * One interface of a node, as it last reported it.
+     *
+     * @param name       the interface
+     * @param operState  the kernel's operstate; {@code null} if unsaid
+     * @param state      {@link #UP}, {@link #DEGRADED} or {@link #DOWN}, judged here
+     * @param label      the state in words
+     * @param addresses  its addresses, CIDR form
+     * @param speedMbps  the negotiated speed; {@code null} if the driver does not say
+     * @param rxBytes    bytes received; {@code null} if unsaid
+     * @param txBytes    bytes sent; {@code null} if unsaid
+     * @param rxErrors   receive errors; {@code null} if unsaid
+     * @param txErrors   send errors; {@code null} if unsaid
+     * @param history    the time window: share of reports up, bytes per second, new errors
+     */
+    public record LocalLink(String name, String operState, String state, String label, List<String> addresses,
+                            Long speedMbps, Long rxBytes, Long txBytes, Long rxErrors, Long txErrors,
+                            History history) {
+        public LocalLink {
+            addresses = addresses == null ? List.of() : List.copyOf(addresses);
+        }
+    }
+
+    /**
+     * One probe a node ran.
+     *
+     * @param target       the address it pinged
+     * @param kind         {@code gateway}, {@code server} or {@code operator}; {@code null} if unsaid
+     * @param peerHostname the node that holds that address, when one in scope reported it
+     * @param state        {@link #UP}, {@link #DEGRADED} (some loss) or {@link #DOWN} (no answer)
+     * @param label        the state in words
+     * @param sent         packets sent
+     * @param received     packets answered
+     * @param lossPct      the share lost, 0 to 100
+     * @param rttMs        the mean round trip; {@code null} when nothing came back
+     * @param history      the time window: share answered, mean round trip and loss
+     */
+    public record LocalProbe(String target, String kind, String peerHostname, String state, String label,
+                             int sent, int received, double lossPct, Double rttMs, History history) {
+    }
+
+    /**
+     * One node's local network.
+     *
+     * @param hostname   the registry hostname
+     * @param domain     the registry residency domain
+     * @param state      {@link #UP}, {@link #DEGRADED} or {@link #DOWN}, over its links and probes
+     * @param label      the state in words
+     * @param checkedAt  when the node read its counters
+     * @param reportedAt when it last reported
+     * @param links      its interfaces
+     * @param probes     its probes
+     */
+    public record NodeLinks(String hostname, String domain, String state, String label, Instant checkedAt,
+                            Instant reportedAt, List<LocalLink> links, List<LocalProbe> probes) {
+        public NodeLinks {
+            links = links == null ? List.of() : List.copyOf(links);
+            probes = probes == null ? List.of() : List.copyOf(probes);
+        }
+    }
+
+    /** The Local view: each node's interfaces and probes, with the time window. */
+    public record Local(Instant checkedAt, String window, Source<NodeLinks> nodes) {
+    }
+
+    /**
+     * One service pipe: requests into one core service, from the metrics query endpoint.
+     *
+     * @param id               the service's app label, e.g. {@code hugmesh-user-bff-api}
+     * @param from             where the requests come from, in words (the gateway)
+     * @param to               the service, in words
+     * @param state            {@link #UP}, {@link #DEGRADED} (errors or no traffic) or {@link #DOWN}
+     * @param label            the state in words
+     * @param requestsPerSec   requests per second over the window; {@code null} if no series
+     * @param errorRatio       the share of those that failed with a 5xx, 0 to 1
+     * @param meanLatencyMs    the mean time to answer
+     */
+    public record Pipe(String id, String from, String to, String state, String label, Double requestsPerSec,
+                       Double errorRatio, Double meanLatencyMs) {
+    }
+
+    /** The Service pipes view. */
+    public record Pipes(Instant checkedAt, String window, Source<Pipe> pipes) {
     }
 }
