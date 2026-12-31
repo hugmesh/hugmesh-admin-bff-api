@@ -22,9 +22,9 @@ import java.util.regex.Pattern;
  * <h3>Dark by default</h3>
  * {@code network.pipes.query-url} is blank unless a deployment sets it, and then the view
  * says "not connected" with the reason. The mesh has no Prometheus today; the observability
- * stack (Uptrace) is an optional heavy-tier app, and it also answers this API at
- * {@code /api/prometheus/<project>} with a {@code uptrace-dsn} header, which
- * {@code network.pipes.header-name} / {@code header-value} carry.
+ * stack (Uptrace) is an optional heavy-tier app, and whether and where it serves this API is a
+ * live check. {@code network.pipes.header-name} / {@code header-value} add one header to every
+ * query, for an endpoint that wants a token.
  *
  * <h3>What it asks</h3>
  * Spring's {@code http_server_requests_seconds} series, by the configured app label, for the
