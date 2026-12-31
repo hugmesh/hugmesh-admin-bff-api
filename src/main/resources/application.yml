@@ -95,6 +95,9 @@ broker:
   # is explicitly provided (fail-closed on a missing secret). Tests supply it via the
   # 'test' profile (application-test.yml); prod injects it from the Vault/ESO-backed secret.
   svc-password: "${SVC_PASSWORD}"
+  # The Matrix homeserver's registration token. Set it (and the homeserver's own copy) so
+  # only this broker can create accounts there. Blank = the homeserver registers without one.
+  matrix-registration-token: "${MATRIX_REGISTRATION_TOKEN:}"
   # Email domain for broker-owned Mastodon/Akkoma accounts. Load-bearing for BOTH
   # mastodon mint legs (the password grant authenticates by EMAIL; the register leg
   # must supply one — <localpart>@<this-domain>), so EMPTY DEFAULT + FAIL-CLOSED at
