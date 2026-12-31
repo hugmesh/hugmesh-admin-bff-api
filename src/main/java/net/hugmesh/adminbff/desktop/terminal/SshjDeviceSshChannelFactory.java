@@ -100,7 +100,7 @@ import java.util.regex.Pattern;
  *
  * <h3>THE ALGORITHM SET IS THIS PROJECT'S, NOT sshj's DEFAULT</h3>
  * Every client is built by {@link #newPolicyClient()} with {@link DeviceDialAlgorithmPolicy} —
- * X25519 key exchange, Ed25519 host keys (RSA-SHA2 retained only so an RSA dial KEY can still
+ * ECDH P-384 key exchange (X25519 fallback), Ed25519 or ECDSA P-384 host keys (RSA-SHA2 retained only so an RSA dial KEY can still
  * authenticate), AEAD ciphers, encrypt-then-MAC SHA-2 MACs — mirroring the {@code hardened.conf}
  * every hugmesh device image ships. {@code new SSHClient()} (sshj's {@code DefaultConfig}, which
  * still admits SHA-1 key exchange, {@code ssh-rsa}/{@code ssh-dss} host keys, RC4, 3DES, CBC and
