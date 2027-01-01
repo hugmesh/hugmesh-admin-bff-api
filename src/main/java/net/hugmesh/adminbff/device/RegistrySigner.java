@@ -39,6 +39,12 @@ import java.util.Base64;
  * fail-closes and keeps its last-good cache). The default {@code application.yml} embeds
  * NO key. Ed25519 is JDK-native (JDK 15+), so this adds no crypto dependency. Tests
  * generate an ephemeral key via {@link #ephemeral()}.
+ *
+ * <h3>THE POST-QUANTUM SIGNATURE</h3>
+ * {@code app.registry.pq-signing-key[-path]} (PKCS#8 ML-DSA-87) adds a SECOND signature over the
+ * same bytes, served as {@code signaturePq}. Ed25519 stays, so nodes that do not know the field
+ * keep working; a node with the ML-DSA public half baked in requires BOTH. A key that is set but
+ * unusable leaves {@code signaturePq} null, which those nodes refuse: never a silent downgrade.
  */
 @Component
 public class RegistrySigner {
@@ -48,10 +54,15 @@ public class RegistrySigner {
     /** JDK-native Ed25519 (no BouncyCastle). */
     public static final String ALG = "Ed25519";
 
+    /** The post-quantum signature served beside {@link #ALG} (JDK-native since JDK 24). */
+    public static final String PQ_ALG = "ML-DSA-87";
+
     /** The private signing half (null when no key is configured — fail-closed). */
     private final PrivateKey privateKey;
     /** The public verifying half (for {@link #publicKeyBase64()} export + self-verify). */
     private final PublicKey publicKey;
+    private final PrivateKey pqPrivateKey;
+    private final PublicKey pqPublicKey;
 
     // The package-private RegistrySigner(KeyPair) test seam makes this a multi-constructor
     // bean, so Spring no longer auto-selects the injection constructor — mark it explicitly
@@ -60,17 +71,29 @@ public class RegistrySigner {
     public RegistrySigner(
             @Value("${app.registry.signing-key:}") String signingKeyBase64,
             @Value("${app.registry.signing-key-path:}") String signingKeyPath,
-            @Value("${app.registry.public-key:}") String publicKeyBase64) {
-        this.privateKey = loadPrivate(signingKeyBase64, signingKeyPath);
-        this.publicKey = loadPublic(publicKeyBase64);
+            @Value("${app.registry.public-key:}") String publicKeyBase64,
+            @Value("${app.registry.pq-signing-key:}") String pqSigningKeyBase64,
+            @Value("${app.registry.pq-signing-key-path:}") String pqSigningKeyPath,
+            @Value("${app.registry.pq-public-key:}") String pqPublicKeyBase64) {
+        this.privateKey = loadPrivate(ALG, signingKeyBase64, signingKeyPath);
+        this.publicKey = loadPublic(ALG, publicKeyBase64);
+        this.pqPrivateKey = loadPrivate(PQ_ALG, pqSigningKeyBase64, pqSigningKeyPath);
+        this.pqPublicKey = loadPublic(PQ_ALG, pqPublicKeyBase64);
         if (privateKey == null) {
             log.warn("[registry-signer] NO signing key configured (app.registry.signing-key[-path] unset) — "
                     + "the device-registry export will be served UNSIGNED and consumers must fail closed");
         }
     }
 
+    /** Ed25519 only: no post-quantum signature is served. */
+    public RegistrySigner(String signingKeyBase64, String signingKeyPath, String publicKeyBase64) {
+        this(signingKeyBase64, signingKeyPath, publicKeyBase64, "", "", "");
+    }
+
     /** Direct-keypair constructor for tests (ephemeral, never committed). */
     RegistrySigner(KeyPair keyPair) {
+        this.pqPrivateKey = null;
+        this.pqPublicKey = null;
         this.privateKey = keyPair == null ? null : keyPair.getPrivate();
         this.publicKey = keyPair == null ? null : keyPair.getPublic();
     }
@@ -85,14 +108,23 @@ public class RegistrySigner {
      * signing key is configured (fail-closed — the export is served unsigned).
      */
     public String sign(byte[] body) {
-        if (privateKey == null) return null;
+        return sign(ALG, privateKey, body);
+    }
+
+    /** Detached ML-DSA-87 signature over {@code body} (base64), or {@code null} without a key. */
+    public String signPq(byte[] body) {
+        return sign(PQ_ALG, pqPrivateKey, body);
+    }
+
+    private static String sign(String alg, PrivateKey key, byte[] body) {
+        if (key == null) return null;
         try {
-            Signature sig = Signature.getInstance(ALG);
-            sig.initSign(privateKey);
+            Signature sig = Signature.getInstance(alg);
+            sig.initSign(key);
             sig.update(body);
             return Base64.getEncoder().encodeToString(sig.sign());
         } catch (Exception e) {
-            log.error("[registry-signer] signing failed (export served unsigned): {}", e.toString());
+            log.error("[registry-signer] {} signing failed (that signature is not served): {}", alg, e.toString());
             return null;
         }
     }
@@ -105,11 +137,20 @@ public class RegistrySigner {
      * (rollback guard) — that is the consumer's responsibility, modelled in the tests.
      */
     public static boolean verify(byte[] body, String signatureBase64, String publicKeyBase64) {
+        return verify(ALG, body, signatureBase64, publicKeyBase64);
+    }
+
+    /** {@link #verify(byte[], String, String)} for the ML-DSA-87 signature. */
+    public static boolean verifyPq(byte[] body, String signatureBase64, String publicKeyBase64) {
+        return verify(PQ_ALG, body, signatureBase64, publicKeyBase64);
+    }
+
+    private static boolean verify(String alg, byte[] body, String signatureBase64, String publicKeyBase64) {
         if (body == null || signatureBase64 == null || publicKeyBase64 == null) return false;
         try {
             byte[] pub = Base64.getDecoder().decode(publicKeyBase64);
-            PublicKey key = KeyFactory.getInstance(ALG).generatePublic(new X509EncodedKeySpec(pub));
-            Signature sig = Signature.getInstance(ALG);
+            PublicKey key = KeyFactory.getInstance(alg).generatePublic(new X509EncodedKeySpec(pub));
+            Signature sig = Signature.getInstance(alg);
             sig.initVerify(key);
             sig.update(body);
             return sig.verify(Base64.getDecoder().decode(signatureBase64));
@@ -122,6 +163,11 @@ public class RegistrySigner {
      *  verify, or {@code null} when no key is configured. */
     public String publicKeyBase64() {
         return publicKey == null ? null : Base64.getEncoder().encodeToString(publicKey.getEncoded());
+    }
+
+    /** The ML-DSA-87 public half (base64 X.509), or {@code null} when none is configured. */
+    public String pqPublicKeyBase64() {
+        return pqPublicKey == null ? null : Base64.getEncoder().encodeToString(pqPublicKey.getEncoded());
     }
 
     /** SHA-256 content hash (base64) of {@code body} — the {@code content-hash} field of
@@ -148,7 +194,7 @@ public class RegistrySigner {
 
     /** Load the PRIVATE signing half from base64 PKCS#8 (preferred) or a mounted PEM/DER
      *  key file. Returns null (sign-disabled, fail-closed) when neither is configured. */
-    private static PrivateKey loadPrivate(String base64, String path) {
+    private static PrivateKey loadPrivate(String alg, String base64, String path) {
         try {
             String pkcs8 = null;
             if (base64 != null && !base64.isBlank()) {
@@ -158,9 +204,9 @@ public class RegistrySigner {
             }
             if (pkcs8 == null || pkcs8.isEmpty()) return null;
             byte[] der = Base64.getDecoder().decode(pkcs8);
-            return KeyFactory.getInstance(ALG).generatePrivate(new PKCS8EncodedKeySpec(der));
+            return KeyFactory.getInstance(alg).generatePrivate(new PKCS8EncodedKeySpec(der));
         } catch (Exception e) {
-            log.error("[registry-signer] failed to load signing key (serving unsigned): {}", e.toString());
+            log.error("[registry-signer] failed to load the {} signing key (that signature is not served): {}", alg, e.toString());
             return null;
         }
     }
@@ -169,13 +215,13 @@ public class RegistrySigner {
      *  bytes baked into the node's key-USB so {@link #publicKeyBase64()} advertises the
      *  exact key consumers verify with. Null when unset (sign-only; the node uses its
      *  baked copy). */
-    private static PublicKey loadPublic(String base64) {
+    private static PublicKey loadPublic(String alg, String base64) {
         try {
             if (base64 == null || base64.isBlank()) return null;
             byte[] der = Base64.getDecoder().decode(stripPem(base64));
-            return KeyFactory.getInstance(ALG).generatePublic(new X509EncodedKeySpec(der));
+            return KeyFactory.getInstance(alg).generatePublic(new X509EncodedKeySpec(der));
         } catch (Exception e) {
-            log.error("[registry-signer] failed to load public key: {}", e.toString());
+            log.error("[registry-signer] failed to load the {} public key: {}", alg, e.toString());
             return null;
         }
     }

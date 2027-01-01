@@ -104,6 +104,7 @@ class DeviceTerminalDialWiringTest {
                     .collect(Collectors.joining("\n"));
             assertThat(logged)
                     .contains("dial algorithm policy")
+                    .contains("ecdh-sha2-nistp384")
                     .contains("curve25519-sha256")
                     .contains("ssh-ed25519")
                     .contains("aes256-gcm@openssh.com")

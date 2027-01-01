@@ -130,7 +130,8 @@ public class NodeStorageExportService {
             log.warn("[node-storage-export] node={} gen={} served UNSIGNED (no signing key) — "
                     + "consumers fail closed", body.nodeFp(), body.generation());
         }
-        return new SignedStorageExport(body, hash, sig, signer.publicKeyBase64(), sig != null);
+        return new SignedStorageExport(body, hash, sig, signer.publicKeyBase64(), sig != null,
+                signer.signPq(canonical), signer.pqPublicKeyBase64());
     }
 
     /**

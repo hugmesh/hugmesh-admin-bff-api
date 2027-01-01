@@ -150,4 +150,45 @@ class MeshTokenGoldenTest {
                 .isInstanceOf(MeshTokenIssuerKey.IssuerKeyException.class)
                 .hasMessageContaining("Ed25519");
     }
+
+    /** P-384: loads from both file formats, and ssh-keygen accepts many signatures (r and s vary in length). */
+    @Test
+    void p384KeyFile_loadsFromBothFormats_andSshKeygenVerifiesItsSignatures(@TempDir Path dir) throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(SshKeygen.available(), "ssh-keygen not installed");
+        Path f = dir.resolve("k");
+        SshKeygen.run(dir, null, "-q", "-t", "ecdsa", "-b", "384", "-N", "", "-C", "", "-f", f.toString());
+        String pub = Files.readString(dir.resolve("k.pub")).trim();
+        MeshTokenIssuerKey k = MeshTokenIssuerKey.load(f);
+        assertThat(k.publicLine()).isEqualTo(pub).startsWith("ecdsa-sha2-nistp384 ");
+        assertThat(MeshTokenPayload.ISSUER_RE.matcher(k.publicLine()).matches()).isTrue();
+        for (int i = 0; i < 40; i++) {
+            byte[] body = ("payload " + i).getBytes(StandardCharsets.US_ASCII);
+            assertThat(SshKeygen.verify(dir, pub, body, k.sign(body))).as(SshKeygen.lastOutput).isZero();
+        }
+
+        java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("EC");
+        g.initialize(new java.security.spec.ECGenParameterSpec("secp384r1"));
+        Path pk8 = pem(dir, g.generateKeyPair());
+        MeshTokenIssuerKey fromPkcs8 = MeshTokenIssuerKey.load(pk8);
+        byte[] body = "x".getBytes(StandardCharsets.US_ASCII);
+        assertThat(SshKeygen.verify(dir, fromPkcs8.publicLine(), body, fromPkcs8.sign(body))).isZero();
+    }
+
+    @Test
+    void p256Key_isRefusedInBothFormats(@TempDir Path dir) throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(SshKeygen.available(), "ssh-keygen not installed");
+        Path f = dir.resolve("k");
+        SshKeygen.run(dir, null, "-q", "-t", "ecdsa", "-b", "256", "-N", "", "-C", "", "-f", f.toString());
+        assertThatThrownBy(() -> MeshTokenIssuerKey.load(f)).hasMessageContaining("not on P-384");
+        java.security.KeyPairGenerator g = java.security.KeyPairGenerator.getInstance("EC");
+        g.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));
+        Path pk8 = pem(dir, g.generateKeyPair());
+        assertThatThrownBy(() -> MeshTokenIssuerKey.load(pk8)).hasMessageContaining("not on P-384");
+    }
+
+    private static Path pem(Path dir, java.security.KeyPair kp) throws Exception {
+        return Files.writeString(dir.resolve("k.pem"), "-----BEGIN PRIVATE KEY-----\n"
+                + java.util.Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII))
+                        .encodeToString(kp.getPrivate().getEncoded()) + "\n-----END PRIVATE KEY-----\n");
+    }
 }

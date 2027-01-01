@@ -17,7 +17,7 @@ class HostKeyGeneratorTest {
         HostKeyGenerator.HostKey k = HostKeyGenerator.generate("c");
         assertThat(k.privatePem()).startsWith("-----BEGIN OPENSSH PRIVATE KEY-----\n")
                 .endsWith("-----END OPENSSH PRIVATE KEY-----\n");
-        assertThat(k.publicLine()).matches("ssh-ed25519 [A-Za-z0-9+/]+=*");
+        assertThat(k.publicLine()).matches("ecdsa-sha2-nistp384 [A-Za-z0-9+/]+=*");
         assertThat(HostKeyGenerator.generate("c").publicLine()).isNotEqualTo(k.publicLine());
     }
 

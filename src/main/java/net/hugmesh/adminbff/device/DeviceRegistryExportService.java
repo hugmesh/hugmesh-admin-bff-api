@@ -179,7 +179,8 @@ public class DeviceRegistryExportService {
             log.warn("[device-export] mesh={} gen={} served UNSIGNED (no signing key) — consumers fail closed",
                     body.meshId(), body.generation());
         }
-        return new SignedExport(body, hash, sig, signer.publicKeyBase64(), sig != null);
+        return new SignedExport(body, hash, sig, signer.publicKeyBase64(), sig != null,
+                signer.signPq(canonical), signer.pqPublicKeyBase64());
     }
 
     /**

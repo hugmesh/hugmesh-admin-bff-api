@@ -69,12 +69,21 @@ public final class VpnExportModels {
      * {@code signature} is the detached Ed25519 over the canonical body bytes (base64), or
      * {@code null} when no signing key is configured (the agent fail-closes); {@code signed}
      * mirrors {@code signature != null}.
+     * {@code signaturePq}/{@code publicKeyPq} are the ML-DSA-87 pair over the same bytes, null
+     * when no such key is configured (see {@code RegistrySigner}).
      */
     public record SignedVpnExport(
             VpnExportBody body,
             String contentHash,
             String signature,
             String publicKey,
-            boolean signed) {
+            boolean signed,
+            String signaturePq,
+            String publicKeyPq) {
+
+        /** An envelope without the post-quantum signature. */
+        public SignedVpnExport(VpnExportBody body, String contentHash, String signature, String publicKey, boolean signed) {
+            this(body, contentHash, signature, publicKey, signed, null, null);
+        }
     }
 }
