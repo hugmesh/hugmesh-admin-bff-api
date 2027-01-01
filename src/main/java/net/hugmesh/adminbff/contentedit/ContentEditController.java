@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import net.hugmesh.adminbff.contentedit.PublicPagesRules.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
@@ -26,10 +27,15 @@ public class ContentEditController {
 
     private final ContentEditService service;
     private final ContentEditCheck check;
+    private final ContentEditProposals proposals;
+    private final ContentEditConnection connection;
 
-    public ContentEditController(ContentEditService service, ContentEditCheck check) {
+    public ContentEditController(ContentEditService service, ContentEditCheck check, ContentEditProposals proposals,
+                                 ContentEditConnection connection) {
         this.service = service;
         this.check = check;
+        this.proposals = proposals;
+        this.connection = connection;
     }
 
     public record PageBody(@NotNull String slug, @NotNull String title, @NotNull String html, String audience) {}
@@ -141,5 +147,36 @@ public class ContentEditController {
     @GetMapping("/content-editors/check")
     public Mono<Map<String, Object>> checkEditors(@RequestParam(required = false) String domain) {
         return check.check(domain);
+    }
+
+    /**
+     * The open pull requests the editors opened in the pages and settings repositories (generator
+     * #1609, "open proposed-change PRs"). Read-only at GitHub; nothing is sent while GitHub is
+     * disconnected or no token is set.
+     */
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    @Operation(summary = "The page editors' open proposed changes on GitHub", operationId = "contentEditorsProposals")
+    @GetMapping("/content-editors/proposals")
+    public Mono<Map<String, Object>> editorProposals(@RequestParam(required = false) String domain) {
+        return proposals.list(domain);
+    }
+
+    /**
+     * Disconnect the editors from GitHub (generator #1609): from now on they send nothing to
+     * GitHub, and say so. The token is left where it is; revoking it stays a step on GitHub.
+     */
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    @Operation(summary = "Disconnect the page editors from GitHub", operationId = "contentEditorsDisconnect")
+    @PostMapping("/content-editors/disconnect")
+    public Mono<Map<String, Object>> disconnectEditors(Authentication auth) {
+        return connection.disconnect(auth == null ? null : auth.getName()).map(ContentEditConnection.State::toMap);
+    }
+
+    /** Undo Disconnect: the editors use the token they already have again. */
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    @Operation(summary = "Reconnect the page editors to GitHub", operationId = "contentEditorsReconnect")
+    @PostMapping("/content-editors/reconnect")
+    public Mono<Map<String, Object>> reconnectEditors(Authentication auth) {
+        return connection.reconnect(auth == null ? null : auth.getName()).map(ContentEditConnection.State::toMap);
     }
 }
