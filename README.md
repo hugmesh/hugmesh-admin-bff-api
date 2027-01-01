@@ -1349,7 +1349,6 @@ Driven entirely by environment variables (defaults in
 | `FEDERATION_USERNAME_GATE_ENABLED` | confusable/reserved username gate against the federation API |
 | `HOMESERVER_ADMIN_ENABLED`, `HOMESERVER_DOMAINLOCK_ENABLED` | homeserver suspend + force-local seams |
 | `SVC_PASSWORD` | **mandatory** homeserver service-token-broker password (`broker.svc-password`) — no baked default (#136); the app **fails to start** if unset |
-| `MATRIX_REGISTRATION_TOKEN` | the Matrix homeserver's registration token (`broker.matrix-registration-token`), sent only when the homeserver asks for one; blank = the homeserver registers without a token |
 | `EXTERNAL_MASTODON_ENABLED`, `EXTERNAL_FORUM_ENABLED` | akkoma announcement + forum-console proxy seams; the first also arms the Akkoma notice fallback path (see Notifications) |
 | `ROUTE_MIRROR_*` | best-effort Cassandra mirror of route-access for the gateways |
 | `TESTREPORTS_LAUNCH_ENABLED`, `TESTREPORTS_STORAGE_DIR` | test-runner Job launch + report PVC |
