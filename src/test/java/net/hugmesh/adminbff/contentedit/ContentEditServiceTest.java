@@ -81,9 +81,6 @@ class ContentEditServiceTest {
         assertThat(mem.lastAt.repo()).isEqualTo("hugmesh/hugmesh-gitops");
         assertThatThrownBy(() -> svc.proposeAttributes("akkoma", "blog.example", Map.of("admin_email", "nope")).block())
                 .isInstanceOf(ApiException.class).hasMessageContaining("expected form");
-        assertThatThrownBy(() -> svc.proposeAttributes("shell", "blog.example",
-                Map.of("login_remote", "https://evil.example/a/remoteEntry.json")).block())
-                .hasMessageContaining("must be on blog.example");
         assertThatThrownBy(() -> svc.proposeAttributes("ghost", "blog.example", Map.of()).block())
                 .isInstanceOf(ApiException.class);
     }

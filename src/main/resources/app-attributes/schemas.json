@@ -49,45 +49,13 @@
       "attributes": [],
       "note": "Nothing here is editable through configuration: this app's web front is styled by the domain's Look (the web theme step), and its settings live in the app."
     },
-    "home": {
-      "attributes": [],
-      "note": "Nothing here is editable through configuration: this app's web front is styled by the domain's Look (the web theme step), and its settings live in the app."
-    },
     "owncast": {
       "attributes": [],
       "note": "Nothing here is editable through configuration: this app's web front is styled by the domain's Look (the web theme step), and its settings live in the app."
     },
     "phpbb": {
-      "attributes": [
-        {
-          "default": "General Discussion,Announcements,Help & Support,Off-Topic",
-          "env": "HUGMESH_FORUM_DEFAULT_CATEGORIES",
-          "help": "Comma-separated category names created on the forum if they are missing, so the board is never empty. Leave it empty to start with none. Existing categories are never changed or removed.",
-          "key": "default_categories",
-          "label": "Starting categories",
-          "max": 400,
-          "restart": "rollout",
-          "type": "string"
-        }
-      ],
-      "note": "The forum. Its other board settings (name, rules, registration) live in the forum's own admin panel, not in configuration."
-    },
-    "shell": {
-      "attributes": [
-        {
-          "default": "",
-          "env": "HUG_LOGIN_REMOTE_ENTRY",
-          "help": "Leave it empty unless the sign-in part is served from somewhere else. Empty means /login/remoteEntry.json. It is a path on this site, or an https address on this domain or a name below it, ending in /remoteEntry.json. It is code that runs in signed-in pages, so no other address is accepted.",
-          "key": "login_remote",
-          "label": "Sign-in part address (advanced)",
-          "max": 300,
-          "own_site": true,
-          "pattern": "^((https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]{1,5})?)?(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+/remoteEntry\\.json)?$",
-          "restart": "rollout",
-          "type": "string"
-        }
-      ],
-      "note": "The page every web app opens in. Every domain has it."
+      "attributes": [],
+      "note": "The forum. Its board settings (name, rules, registration) live in the forum's own admin panel, not in configuration."
     },
     "tube": {
       "attributes": [],
@@ -111,47 +79,6 @@
           "key": "new_user_displayname_suffix",
           "label": "Display-name suffix for new users",
           "max": 24,
-          "restart": "rollout",
-          "type": "string"
-        },
-        {
-          "default": false,
-          "env": "HUGMESH_MATRIX_DEFAULT_ROOM",
-          "help": "On: one public room exists on this homeserver and every member is joined into it automatically (new members as they arrive, existing members when the room is first made), so members can message each other from day one.",
-          "key": "default_room",
-          "label": "Default room for everyone",
-          "restart": "rollout",
-          "type": "bool"
-        },
-        {
-          "default": "",
-          "env": "HUGMESH_MATRIX_SERVER_NAME",
-          "help": "What this homeserver is called: the part after the colon in @you:name and #room:name. Empty means this domain's own name, so the brand shows in every Matrix app. Changing it later renames every account and room, so on the cluster lane it is applied together with a wipe of the homeserver's data.",
-          "key": "server_name",
-          "label": "Matrix server name",
-          "max": 120,
-          "pattern": "^([a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)?$",
-          "restart": "rollout",
-          "type": "string"
-        },
-        {
-          "default": "Everyone on this mesh. Say hello.",
-          "env": "HUGMESH_MATRIX_DEFAULT_ROOM_TOPIC",
-          "help": "The topic line of the default room. Used only when the default room is on.",
-          "key": "default_room_topic",
-          "label": "Default room topic",
-          "max": 200,
-          "restart": "rollout",
-          "type": "string"
-        },
-        {
-          "default": "general",
-          "env": "HUGMESH_MATRIX_DEFAULT_ROOM_NAME",
-          "help": "The room's address (lower-case letters, digits, . _ -), for example general gives #general on this homeserver. Used only when the default room is on.",
-          "key": "default_room_name",
-          "label": "Default room name",
-          "max": 40,
-          "pattern": "^[a-z0-9][a-z0-9._-]*$",
           "restart": "rollout",
           "type": "string"
         }

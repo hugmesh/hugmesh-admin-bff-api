@@ -5,12 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -85,35 +83,6 @@ public final class AppAttributeCatalog {
             }
         }
         return out;
-    }
-
-    /**
-     * As {@link #problems(String, Map)}, and a setting marked {@code own_site} also has to stay on
-     * {@code domain}: a path, or an address on the domain or a name below it. The sign-in part's
-     * address is code that runs in signed-in pages.
-     */
-    public List<String> problems(String app, Map<String, Object> values, String domain) {
-        List<String> out = new ArrayList<>(problems(app, values));
-        if (!out.isEmpty() || values == null) {
-            return out;
-        }
-        for (JsonNode row : schema(app).path("attributes")) {
-            String key = row.path("key").asText();
-            if (row.path("own_site").asBoolean() && values.get(key) instanceof String s && offSite(s, domain)) {
-                out.add(key + " must be on " + domain + " or a name below it");
-            }
-        }
-        return out;
-    }
-
-    /** Whether an https {@code value} (already in the expected form) names a host outside {@code domain}. */
-    private static boolean offSite(String value, String domain) {
-        if (!value.startsWith("https://")) {
-            return false;
-        }
-        String host = URI.create(value).getHost();
-        String own = domain.toLowerCase(Locale.ROOT);
-        return host == null || !(host.equals(own) || host.endsWith("." + own));
     }
 
     /** Only known, valid values that differ from the default (omit-when-default). */

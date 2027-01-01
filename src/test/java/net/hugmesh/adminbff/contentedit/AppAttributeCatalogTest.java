@@ -15,7 +15,7 @@ class AppAttributeCatalogTest {
     @Test
     void everyPerDomainAppIsDeclared() {
         assertThat(c.appNames()).contains("akkoma", "tuwunel", "phpbb", "games", "owncast", "tube",
-                "character-studio", "character-forge", "home", "shell");
+                "character-studio", "character-forge");
         assertThat(c.schema("games").path("attributes")).isEmpty();
         assertThat(c.schema("games").path("note").asText()).isNotBlank();
     }
@@ -34,21 +34,6 @@ class AppAttributeCatalogTest {
     }
 
     @Test
-    void theSignInAddressTakesOnlyThisSite() {
-        for (String ok : new String[] {"", "/signin/remoteEntry.json", "https://mesh.example/a/remoteEntry.json",
-                "https://login.mesh.example:8443/a/remoteEntry.json"}) {
-            assertThat(c.problems("shell", Map.of("login_remote", ok), "mesh.example")).as(ok).isEmpty();
-        }
-        for (String bad : new String[] {"https://evil.example/a/remoteEntry.json",
-                "https://evilmesh.example/a/remoteEntry.json", "https://mesh.example.evil.example/a/remoteEntry.json",
-                "http://mesh.example/a/remoteEntry.json", "//evil.example/a/remoteEntry.json",
-                "/a/../b/remoteEntry.json", "/a/other.js", "https://u@mesh.example/a/remoteEntry.json",
-                "/a/remoteEntry.json?x=1"}) {
-            assertThat(c.problems("shell", Map.of("login_remote", bad), "mesh.example")).as(bad).isNotEmpty();
-        }
-    }
-
-    @Test
     void cleanKeepsOnlyValidNonDefaultKnownValues() {
         assertThat(c.clean("akkoma", Map.of("instance_name", "Ours", "admin_email", "bad", "nope", 1)))
                 .isEqualTo(Map.of("instance_name", "Ours"));
@@ -59,10 +44,7 @@ class AppAttributeCatalogTest {
     @Test
     void effectiveShowsDefaultsAndEdits() {
         assertThat(c.effective("tuwunel", Map.of("allow_federation", true)))
-                .containsEntry("allow_federation", true)
-                .containsEntry("new_user_displayname_suffix", "")
-                .containsEntry("default_room", false)
-                .containsEntry("default_room_name", "general");
+                .isEqualTo(Map.of("allow_federation", true, "new_user_displayname_suffix", ""));
         assertThat(c.effective("games", Map.of())).isEmpty();
     }
 }

@@ -252,7 +252,7 @@ public class ContentEditService {
         if (!catalog.knows(app)) {
             return Mono.error(ApiException.notFound("that app has no declared settings"));
         }
-        List<String> problems = catalog.problems(app, values, domain);
+        List<String> problems = catalog.problems(app, values);
         if (!problems.isEmpty()) {
             return Mono.error(ApiException.badRequest(problems.get(0)));
         }
