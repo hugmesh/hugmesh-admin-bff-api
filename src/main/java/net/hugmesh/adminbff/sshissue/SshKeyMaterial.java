@@ -48,7 +48,7 @@ public final class SshKeyMaterial {
     public static SshKeyMaterial generate() {
         try {
             OpenSshP384 k = OpenSshP384.generate("");
-            return new SshKeyMaterial(sha256Fingerprint(k.publicBlob()), k.publicLine(), k.privatePem());
+            return new SshKeyMaterial(sha256Fingerprint(k.publicBlob()), k.publicLine(), k.takePrivatePem());
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {

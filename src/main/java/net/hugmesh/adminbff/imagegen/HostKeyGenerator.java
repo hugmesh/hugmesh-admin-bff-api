@@ -16,6 +16,6 @@ final class HostKeyGenerator {
 
     static HostKey generate(String comment) {
         OpenSshP384 k = OpenSshP384.generate(comment);
-        return new HostKey(new String(k.privatePem()), k.publicLine());
+        return new HostKey(new String(k.takePrivatePem()), k.publicLine());
     }
 }

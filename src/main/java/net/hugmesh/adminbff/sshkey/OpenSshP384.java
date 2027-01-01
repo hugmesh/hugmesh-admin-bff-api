@@ -29,6 +29,7 @@ public final class OpenSshP384 {
 
     private final byte[] publicBlob;
     private final char[] privatePem;
+    private boolean taken;
 
     private OpenSshP384(byte[] publicBlob, char[] privatePem) {
         this.publicBlob = publicBlob;
@@ -57,9 +58,15 @@ public final class OpenSshP384 {
         return KEY_TYPE + " " + Base64.getEncoder().encodeToString(publicBlob);
     }
 
-    /** The private PEM: the SECRET, and the live array (wiping it wipes this object's copy). */
-    public char[] privatePem() {
-        return privatePem;
+    /** Hands the private PEM (the SECRET) to the caller, once, and wipes this object's copy. */
+    public char[] takePrivatePem() {
+        if (taken) {
+            throw new IllegalStateException("the private key was already handed out");
+        }
+        taken = true;
+        char[] out = privatePem.clone();
+        Arrays.fill(privatePem, '\0');
+        return out;
     }
 
     /** The wire-format public key for the uncompressed point {@code 04 || X || Y}. */
