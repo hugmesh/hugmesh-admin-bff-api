@@ -77,21 +77,12 @@ public final class TorExportModels {
      * SHA-256 of the canonical body bytes; {@code signature} is the detached Ed25519 over
      * them (base64), or {@code null} when no signing key is configured, in which case the
      * agent must fail closed and change nothing.
-     * {@code signaturePq}/{@code publicKeyPq} are the ML-DSA-87 pair over the same bytes, null
-     * when no such key is configured (see {@code RegistrySigner}).
      */
     public record SignedTorExport(
             TorExportBody body,
             String contentHash,
             String signature,
             String publicKey,
-            boolean signed,
-            String signaturePq,
-            String publicKeyPq) {
-
-        /** An envelope without the post-quantum signature. */
-        public SignedTorExport(TorExportBody body, String contentHash, String signature, String publicKey, boolean signed) {
-            this(body, contentHash, signature, publicKey, signed, null, null);
-        }
+            boolean signed) {
     }
 }

@@ -30,24 +30,20 @@ import java.util.Set;
  * {@code specs/etc/ssh/sshd_config.d/hardened.conf} in hugmesh-generator, which sets
  * {@code Ciphers aes256-gcm@openssh.com,chacha20-poly1305@openssh.com},
  * {@code MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com},
- * {@code KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,ecdh-sha2-nistp384}
- * and {@code HostKeyAlgorithms ecdsa-sha2-nistp384,ssh-ed25519}. This policy is the CLIENT half of that same posture.
+ * {@code KexAlgorithms sntrup761x25519-sha512,curve25519-sha256,curve25519-sha256@libssh.org} and
+ * {@code HostKeyAlgorithms ssh-ed25519}. This policy is the CLIENT half of that same posture.
  * <ul>
- *   <li><b>KEX {@code ecdh-sha2-nistp384}</b> — FIRST, because NIST deprecated elliptic curves
- *       under 384 bits on 2026-12-30 (disallowed after 2027-12-31) and sshj has no post-quantum
- *       hybrid to offer instead.</li>
- *   <li><b>KEX {@code curve25519-sha256} + {@code curve25519-sha256@libssh.org}</b> — the
- *       transitional fallback for a node imaged before its sshd offered P-384; remove both by
- *       2027-12-31. No finite-field DH, no SHA-1. The two names are the SAME primitive (sshj maps
+ *   <li><b>KEX {@code curve25519-sha256} + {@code curve25519-sha256@libssh.org}</b> — X25519, no
+ *       finite-field DH, no NIST curve, no SHA-1. The two names are the SAME primitive (sshj maps
  *       both to {@code Curve25519SHA256}); the {@code @libssh.org} spelling is the pre-RFC8731 alias
- *       and is kept because an older node's sshd offers it too. <b>{@code ext-info-c}</b> is not a key
+ *       and is kept because a node's sshd offers it too. <b>{@code ext-info-c}</b> is not a key
  *       exchange at all: it is the RFC 8308 marker that asks the server for {@code server-sig-algs},
  *       which is what lets an OpenSSH server tell us it accepts {@code rsa-sha2-*} for publickey
  *       auth. Dropping it would quietly break RSA dial keys on servers that refuse SHA-1.</li>
- *   <li><b>Host key / signature {@code ssh-ed25519}</b> — first because it is the host key every
- *       registered device is PINNED to (a node now also has an ECDSA P-384 one) and the type {@code gen-provision-keys.sh} generates for the dial
- *       key itself ({@code ssh-keygen -t ed25519}).
- *       <b>{@code ecdsa-sha2-nistp384}</b> is accepted so pins and dial keys can move to P-384. <b>{@code rsa-sha2-512} + {@code rsa-sha2-256}</b>
+ *   <li><b>Host key / signature {@code ssh-ed25519}</b> — the ONLY host key any hugmesh node
+ *       presents ({@code HostKeyAlgorithms ssh-ed25519} above; {@code provision.sh} generates an
+ *       Ed25519-only host key) and the type {@code gen-provision-keys.sh} generates for the dial
+ *       key itself ({@code ssh-keygen -t ed25519}). <b>{@code rsa-sha2-512} + {@code rsa-sha2-256}</b>
  *       are retained for ONE reason, stated so nobody mistakes it for indifference: sshj uses this
  *       ONE list for both the host-key proposal and the client's publickey-auth signature
  *       algorithm, and an operator-supplied RSA dial key (the shape this repo's own tests use, and
@@ -75,9 +71,9 @@ import java.util.Set;
  * {@code group-exchange-sha1}) because SHA-1 and 1024-bit MODP are broken/Logjam-exposed, and the
  * SHA-2 MODP families ({@code group14/15/16/17/18-*}, {@code group-exchange-sha256}, and the
  * {@code @ssh.com} spellings) because no hugmesh node offers them and finite-field DH is strictly
- * more expensive for no gain; {@code ecdh-sha2-nistp256} (deprecated by NIST) and
- * {@code ecdh-sha2-nistp521} (no hugmesh node offers it). Host keys: {@code ssh-rsa} (SHA-1 signatures), {@code ssh-dss} (1024-bit
- * DSA), {@code ecdsa-sha2-nistp256} and {@code -nistp521}, and EVERY {@code *-cert-v01@openssh.com} certificate variant
+ * more expensive for no gain; every {@code ecdh-sha2-nistp*} because they are NIST P-curves that no
+ * hugmesh node offers. Host keys: {@code ssh-rsa} (SHA-1 signatures), {@code ssh-dss} (1024-bit
+ * DSA), all {@code ecdsa-sha2-nistp*}, and EVERY {@code *-cert-v01@openssh.com} certificate variant
  * — this dial pins one exact host key, so an OpenSSH certificate host key would change what the pin
  * means while adding a whole certificate-parsing surface. Ciphers: every CBC mode (including
  * {@code aes*-cbc}), every CTR mode ({@code aes*-ctr} included — the node dropped CTR for being
@@ -92,7 +88,7 @@ import java.util.Set;
  * <ul>
  *   <li><b>{@code sntrup761x25519-sha512} does not exist in sshj 0.40.0</b> (measured: absent from
  *       all 23 default KEX names). The node PREFERS that post-quantum hybrid; the BFF cannot offer
- *       it, so a dial settles on {@code ecdh-sha2-nistp384}. Closing that gap needs an sshj
+ *       it, so every dial settles on {@code curve25519-sha256}. Closing that gap needs an sshj
  *       release that implements it — it is not a configuration choice.</li>
  *   <li><b>Compression and file-key-provider factories are INHERITED</b> from {@link DefaultConfig}
  *       ({@code none} only, and {@code OpenSSHv1}/{@code PKCS8}/{@code OpenSSH}/{@code PuTTY}
@@ -113,7 +109,6 @@ final class DeviceDialAlgorithmPolicy {
 
     /** Key exchange, in CLIENT preference order (the client's order decides — see the class doc). */
     static final List<String> KEY_EXCHANGE = List.of(
-            "ecdh-sha2-nistp384",
             "curve25519-sha256",
             "curve25519-sha256@libssh.org",
             "ext-info-c");
@@ -121,7 +116,6 @@ final class DeviceDialAlgorithmPolicy {
     /** Host-key AND publickey-auth signature algorithms — sshj uses ONE list for both. */
     static final List<String> KEY_ALGORITHMS = List.of(
             "ssh-ed25519",
-            "ecdsa-sha2-nistp384",
             "rsa-sha2-512",
             "rsa-sha2-256");
 

@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Admin SSH key-ISSUANCE application service (SSH PR-4, Option B). MINTS an ECDSA P-384 keypair for
+ * Admin SSH key-ISSUANCE application service (SSH PR-4, Option B). MINTS an Ed25519 keypair for
  * an operator to SSH into a licensed device, registers its SHA256 fingerprint into the backing
  * {@code device_ssh_license} (the enforcement record the node pins via its
  * {@code AuthorizedKeysCommand}), records a NON-SECRET issuance AUDIT row, and HOLDS the private
@@ -91,13 +91,13 @@ public class AdminSshKeyIssuanceService {
     private record HeldKeyId(String subject, String issuedKeyId) {
     }
 
-    private record HeldKey(SshKeyMaterial material, Instant expiresAt) {
+    private record HeldKey(Ed25519KeyMaterial material, Instant expiresAt) {
     }
 
     // ── issue ───────────────────────────────────────────────────────────────────────
 
     /**
-     * Issue an ECDSA P-384 SSH credential for {@code actor} to reach {@code deviceId}. Fail-closed:
+     * Issue an Ed25519 SSH credential for {@code actor} to reach {@code deviceId}. Fail-closed:
      * dark -> 503 (no keygen); unregistered / cross-domain / superadmin-owned device -> 403.
      *
      * <p>On success: mints the keypair, ADDS its fingerprint to a DEVICE-scoped license for
@@ -144,7 +144,7 @@ public class AdminSshKeyIssuanceService {
 
     /** Generate key material, register its fingerprint, rotate prior, insert audit, and hold the private key. */
     private Mono<IssueResult> issueForDevice(String actor, Device device) {
-        SshKeyMaterial material = SshKeyMaterial.generate();
+        Ed25519KeyMaterial material = Ed25519KeyMaterial.generate();
         String fp = material.fingerprint();
         return registerFingerprint(actor, device, fp)
                 .flatMap(license -> buildIssueResult(actor, device, fp, license, material));
@@ -152,7 +152,7 @@ public class AdminSshKeyIssuanceService {
 
     /** Rotate prior creds, insert the audit row, hold the private key, and build the result. */
     private Mono<IssueResult> buildIssueResult(String actor, Device device, String fp,
-                                                SshLicense license, SshKeyMaterial material) {
+                                                SshLicense license, Ed25519KeyMaterial material) {
         return rotateReplacePrior(actor, device, fp, license)
                 .then(insertAudit(actor, device, license, material, fp))
                 .map(row -> {
@@ -179,7 +179,7 @@ public class AdminSshKeyIssuanceService {
     }
 
     private Mono<AdminSshIssuedKey> insertAudit(String actor, Device device, SshLicense license,
-                                                SshKeyMaterial material, String fingerprint) {
+                                                Ed25519KeyMaterial material, String fingerprint) {
         AdminSshIssuedKey draft = new AdminSshIssuedKey(
                 null, device.id(), license.id(), actor, material.keyType(),
                 material.publicOpenSshLine(), fingerprint, actor, null, null,
@@ -187,7 +187,7 @@ public class AdminSshKeyIssuanceService {
         return issued.insert(draft);
     }
 
-    private void hold(String subject, String issuedKeyId, SshKeyMaterial material) {
+    private void hold(String subject, String issuedKeyId, Ed25519KeyMaterial material) {
         held.put(new HeldKeyId(subject, issuedKeyId),
                 new HeldKey(material, Instant.now().plus(HELD_KEY_TTL)));
     }

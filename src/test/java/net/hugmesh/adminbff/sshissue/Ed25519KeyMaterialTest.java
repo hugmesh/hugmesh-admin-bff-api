@@ -27,18 +27,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       coherent credential.</li>
  * </ul>
  */
-class SshKeyMaterialTest {
+class Ed25519KeyMaterialTest {
 
     @Test
     void fingerprint_isSha256OfPublicWireBytes_selfConsistent() throws Exception {
-        SshKeyMaterial m = SshKeyMaterial.generate();
+        Ed25519KeyMaterial m = Ed25519KeyMaterial.generate();
 
-        assertThat(m.keyType()).isEqualTo("ecdsa-sha2-nistp384");
+        assertThat(m.keyType()).isEqualTo("ssh-ed25519");
         assertThat(m.fingerprint()).startsWith("SHA256:");
-        assertThat(m.publicOpenSshLine()).startsWith("ecdsa-sha2-nistp384 ");
+        assertThat(m.publicOpenSshLine()).startsWith("ssh-ed25519 ");
 
         // Independently recompute the SHA256 fp from the emitted public line's key bytes.
-        byte[] wire = SshKeyMaterial.decodePublicWire(m.publicOpenSshLine());
+        byte[] wire = Ed25519KeyMaterial.decodePublicWire(m.publicOpenSshLine());
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(wire);
         String expected = "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(digest);
         assertThat(m.fingerprint()).isEqualTo(expected);
@@ -46,7 +46,7 @@ class SshKeyMaterialTest {
 
     @Test
     void privatePem_isOpenSshFormat_andNotEmpty() {
-        SshKeyMaterial m = SshKeyMaterial.generate();
+        Ed25519KeyMaterial m = Ed25519KeyMaterial.generate();
         String pem = m.privateOpenSshPemString();
         assertThat(pem).startsWith("-----BEGIN OPENSSH PRIVATE KEY-----");
         assertThat(pem).contains("-----END OPENSSH PRIVATE KEY-----");
@@ -56,7 +56,7 @@ class SshKeyMaterialTest {
 
     @Test
     void wipe_zeroesTheHeldPem() {
-        SshKeyMaterial m = SshKeyMaterial.generate();
+        Ed25519KeyMaterial m = Ed25519KeyMaterial.generate();
         m.wipe();
         // after wipe the held PEM is all NULs -> the string is NUL-filled, no PEM header.
         assertThat(m.privateOpenSshPemString()).doesNotContain("OPENSSH PRIVATE KEY");
@@ -81,7 +81,7 @@ class SshKeyMaterialTest {
     @Test
     @EnabledIf("sshKeygenPresent")
     void fingerprint_equalsSshKeygen_andPrivateDerivesPublic() throws Exception {
-        SshKeyMaterial m = SshKeyMaterial.generate();
+        Ed25519KeyMaterial m = Ed25519KeyMaterial.generate();
         Path dir = Files.createTempDirectory("ssh-issue-fp");
         try {
             Path pub = dir.resolve("k.pub");
@@ -100,7 +100,7 @@ class SshKeyMaterialTest {
 
             // ssh-keygen -y derives the public key from the private PEM -> must match the issued line.
             String derivedPub = run(dir, "ssh-keygen", "-y", "-f", priv.toString()).trim();
-            // ssh-keygen -y emits "ecdsa-sha2-nistp384 <base64>" (no comment) — compare the first two fields.
+            // ssh-keygen -y emits "ssh-ed25519 <base64>" (no comment) — compare the first two fields.
             assertThat(twoFields(derivedPub)).isEqualTo(twoFields(m.publicOpenSshLine()));
         } finally {
             try (var s = Files.walk(dir)) {

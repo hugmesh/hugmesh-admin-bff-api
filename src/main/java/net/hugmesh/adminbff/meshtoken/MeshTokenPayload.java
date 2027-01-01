@@ -68,7 +68,7 @@ public record MeshTokenPayload(
     static final Pattern MESH_RE = Pattern.compile("^[a-z0-9][a-z0-9-]{0,62}$");
     static final Pattern DOMAIN_RE = Pattern.compile(
             "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$");
-    static final Pattern ISSUER_RE = Pattern.compile("^(?:ssh-ed25519|ecdsa-sha2-nistp384) [A-Za-z0-9+/]+={0,2}$");
+    static final Pattern ISSUER_RE = Pattern.compile("^ssh-ed25519 [A-Za-z0-9+/]+={0,2}$");
     /**
      * The shape of every login server: scheme, host, optional port, optional trailing {@code /}.
      * {@code http} passes the shape only; {@link #loginServerProblem} allows it for an onion alone.
@@ -202,7 +202,7 @@ public record MeshTokenPayload(
             throw new InvalidPayloadException("The pre-auth key is empty or contains whitespace.");
         }
         if (issuer == null || !ISSUER_RE.matcher(issuer).matches()) {
-            throw new InvalidPayloadException("The issuer is not an ssh-ed25519 or ecdsa-sha2-nistp384 public key.");
+            throw new InvalidPayloadException("The issuer is not an ssh-ed25519 public key.");
         }
         if (issued < EARLIEST) {
             throw new InvalidPayloadException("The issue time is before 2020.");
