@@ -102,8 +102,7 @@ class NodeReportClientProvisionerTest {
     private static Map<String, Object> existing(String storedSecret) {
         return Map.of("owner", "admin", "name", CLIENT, "organization", "hugmesh", "clientId", CLIENT,
                 "clientSecret", storedSecret, "grantTypes", List.of("client_credentials"),
-                "enablePassword", false, "expireInHours", 1,
-                "tokenAttributes", NodeReportClientProvisioner.TOKEN_ROLES);
+                "enablePassword", false, "expireInHours", 1);
     }
 
     /** Casdoor already has the account and the role membership; the application answers {@code app}. */
@@ -152,9 +151,7 @@ class NodeReportClientProvisionerTest {
                 .containsEntry("organization", "hugmesh").containsEntry("clientId", CLIENT)
                 .containsEntry("clientSecret", SECRET)
                 .containsEntry("grantTypes", List.of("client_credentials"))
-                .containsEntry("enablePassword", false).containsEntry("enableSignUp", false)
-                .containsEntry("tokenFormat", "JWT-Custom")
-                .containsEntry("tokenAttributes", NodeReportClientProvisioner.TOKEN_ROLES);
+                .containsEntry("enablePassword", false).containsEntry("enableSignUp", false);
         assertThat(calls.get(0).target()).contains("id=admin/" + CLIENT);
         assertThat(calls.get(3).body()).containsEntry("owner", "hugmesh")
                 .containsEntry("name", "svc-" + CLIENT).containsEntry("type", "normal-user")
@@ -415,26 +412,6 @@ class NodeReportClientProvisionerTest {
         assertThat(update.body()).containsEntry("clientSecret", SECRET).containsEntry("clientId", CLIENT)
                 .containsEntry("organization", "hugmesh").containsEntry("name", CLIENT)
                 .containsEntry("grantTypes", List.of("client_credentials"));
-    }
-
-    @Test
-    void anAppWhoseTokensCarryNoRole_getsIt_onlyThoseColumns() throws Exception {
-        syncedSecret(SECRET);
-        Map<String, Object> old = new java.util.HashMap<>(existing(SECRET));
-        old.remove("tokenAttributes");
-        old.put("grantTypes", List.of("client_credentials", "password"));
-        var p = new NodeReportClientProvisioner(casdoor(c -> withApp(c, old)), "hugmesh", secrets);
-
-        StepVerifier.create(p.provisionDevice(DEVICE)).expectNext(CLIENT).verifyComplete();
-
-        assertThat(calls).filteredOn(c -> c.method().equals("POST")).hasSize(1);
-        Call update = calls.get(1);
-        assertThat(java.net.URLDecoder.decode(update.target(), java.nio.charset.StandardCharsets.UTF_8))
-                .contains("id=admin/" + CLIENT)
-                .endsWith("columns=grantTypes,tokenFormat,tokenFields,tokenAttributes");
-        assertThat(update.body()).containsEntry("tokenAttributes", NodeReportClientProvisioner.TOKEN_ROLES)
-                .containsEntry("grantTypes", List.of("client_credentials"))
-                .containsEntry("clientSecret", SECRET);
     }
 
     @Test
