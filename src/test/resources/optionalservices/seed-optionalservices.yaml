@@ -206,15 +206,3 @@ spec:
   enabled: false
   reason: build-seed (DEFAULT-OFF, CPU-only)
   requestedBy: generator:_opt_render_optionalservice_cr
----
-apiVersion: platform.hugmesh.net/v1alpha1
-kind: OptionalService
-metadata:
-  name: assistant
-  namespace: devops
-  labels: { app.kubernetes.io/part-of: hugmesh.net }
-spec:
-  slug: assistant
-  enabled: false
-  reason: build-seed (DEFAULT-OFF, dependsOn edge-ai)
-  requestedBy: generator:_opt_render_optionalservice_cr

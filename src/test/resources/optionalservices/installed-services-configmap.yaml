@@ -100,9 +100,9 @@ data:
   # on a repo-synced cluster. The host greys the /character-forge entry when "false".
   character-forge: "false"
   # home — Home and building management (Home Assistant + building db + BFF + UI remote at
-  # /home, ROLE_HOME; docs/HOME-BUILDING.md). DEFAULT-OFF (admin gate). Rendered true/false
-  # by _opt_render_installed_services from OPTIONAL_SERVICES; this baseline is the SAFE
-  # DEFAULT (off). The host greys the /home entry when "false".
+  # /home, ROLE_HOME). DEFAULT-OFF (admin gate). Rendered true/false by
+  # _opt_render_installed_services from OPTIONAL_SERVICES; the literal baseline below is the
+  # SAFE DEFAULT (off). The host greys the /home entry when "false".
   home: "false"
   # workloadConsole — the podman/OpenShift-equivalent pod console (RBAC + route-access).
   # DEFAULT "false" (ships dark); rendered to true/false by _opt_render_installed_services
@@ -156,9 +156,6 @@ data:
   # dependsOn (CPU-only, self-contained — schedules with or without edge-ai). Image
   # is a separate build artifact; keep "false" until built+pushed.
   edge-ai-tts: "false"
-  # assistant — Open WebUI, the chat web app for edge-ai. DEFAULT-OFF, dependsOn edge-ai. Its own
-  # host, not a page of the shell.
-  assistant: "false"
   # headwind — Headwind MDM (managed phones), DEFAULT-OFF, admin-only devops
   # service (Harbor/superadmin posture, hugmesh-pki namespace). BACKFILL: this
   # key was missing despite headwind being present in both build scripts'
@@ -201,7 +198,6 @@ data:
       { "slug": "edge-ai", "displayName": "Edge AI (inference)", "namespace": "hugmesh-inference", "mountAt": "/admin/edge-ai" },
       { "slug": "edge-ai-analysis", "displayName": "Edge AI — analysis API", "namespace": "hugmesh-inference", "mountAt": "/admin/edge-ai-analysis", "dependsOn": "edge-ai" },
       { "slug": "edge-ai-tts", "displayName": "Edge AI — voice synthesis (TTS)", "namespace": "hugmesh-inference", "mountAt": "/admin/edge-ai-tts" },
-      { "slug": "assistant", "displayName": "AI assistant (chat web app)", "namespace": "hugmesh-frontend", "mountAt": null, "dependsOn": "edge-ai" },
       { "slug": "headwind", "displayName": "Headwind MDM (managed phones)", "namespace": "hugmesh-pki", "mountAt": null },
       { "slug": "attestation-server", "displayName": "GrapheneOS AttestationServer (Hardware Trust Root)", "namespace": "hugmesh-pki", "mountAt": null }
     ]
