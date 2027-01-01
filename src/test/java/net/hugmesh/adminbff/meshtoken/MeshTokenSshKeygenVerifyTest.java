@@ -37,7 +37,7 @@ class MeshTokenSshKeygenVerifyTest {
     @BeforeEach
     void setUp(@TempDir Path dir) throws Exception {
         Assumptions.assumeTrue(SshKeygen.available(), "ssh-keygen not installed");
-        assertThat(SshKeygen.run(dir, null, "-q", "-t", "ed25519", "-N", "", "-C", "", "-f",
+        assertThat(SshKeygen.run(dir, null, "-q", "-t", "ecdsa", "-b", "384", "-N", "", "-C", "", "-f",
                 dir.resolve("issuer").toString())).isZero();
         key = MeshTokenIssuerKey.load(dir.resolve("issuer"));
         HeadscalePreAuthKeyClient hs = mock(HeadscalePreAuthKeyClient.class);

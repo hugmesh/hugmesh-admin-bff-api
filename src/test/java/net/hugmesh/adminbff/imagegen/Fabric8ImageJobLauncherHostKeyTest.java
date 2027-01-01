@@ -36,7 +36,7 @@ class Fabric8ImageJobLauncherHostKeyTest {
         assertThat(s).isNotNull();
         assertThat(s.getStringData()).containsKeys("host_private_key", "host_public_key");
         assertThat(s.getStringData().get("host_private_key")).startsWith("-----BEGIN OPENSSH PRIVATE KEY-----");
-        assertThat(s.getStringData().get("host_public_key")).startsWith("ssh-ed25519 ");
+        assertThat(s.getStringData().get("host_public_key")).startsWith("ecdsa-sha2-nistp384 ");
         assertThat(client.batch().v1().jobs().inNamespace(NS).list().getItems()).hasSize(1);
     }
 

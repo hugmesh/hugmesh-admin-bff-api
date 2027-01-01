@@ -1,23 +1,13 @@
 package net.hugmesh.adminbff.sshissue;
 
-import net.schmizz.sshj.common.Buffer;
-import net.schmizz.sshj.common.KeyType;
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters;
-import org.bouncycastle.crypto.util.OpenSSHPrivateKeyUtil;
-import org.bouncycastle.util.io.pem.PemObject;
-import org.bouncycastle.util.io.pem.PemWriter;
+import net.hugmesh.adminbff.sshkey.OpenSshP384;
 
-import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
-import java.security.PublicKey;
-import java.security.interfaces.EdECPrivateKey;
 import java.util.Base64;
 
 /**
- * In-memory Ed25519 SSH key material for admin SSH key-ISSUANCE (SSH PR-4, Option B). Mints a
+ * In-memory ECDSA P-384 SSH key material for admin SSH key-ISSUANCE (SSH PR-4, Option B). Mints a
  * keypair and derives the THREE artefacts the issuance leg needs — all NON-SECRET except the
  * private PEM, which is held only transiently and never logged/persisted:
  *
@@ -28,7 +18,7 @@ import java.util.Base64;
  *       base64-nopad(SHA-256(ssh-wire-format-public-key))}, byte-identical to
  *       {@code ssh-keygen -lf} and the node's {@code %f} — the FINGERPRINT-FORMAT EQUIVALENCE
  *       the export depends on (a mismatch is a silently-dead credential).</li>
- *   <li>the NON-SECRET {@link #publicOpenSshLine()} — {@code "ssh-ed25519 AAAA..."} stored on
+ *   <li>the NON-SECRET {@link #publicOpenSshLine()} — {@code "ecdsa-sha2-nistp384 AAAA..."} stored on
  *       the audit row;</li>
  *   <li>the {@link #privateOpenSshPem()} — the {@code -----BEGIN OPENSSH PRIVATE KEY-----} PEM
  *       streamed ONCE to the operator, then dropped.</li>
@@ -38,52 +28,37 @@ import java.util.Base64;
  * {@code SecurityUtils.getFingerprint(PublicKey)} returns the LEGACY MD5 colon-hex form
  * ({@code 99:89:...}), NOT the {@code SHA256:...} form the node pins. Using it would mint a
  * credential whose fingerprint never matches the node's {@code %f} — a silently-dead key. We
- * therefore compute the SHA256 form directly over the sshj wire-encoded public key (the same
- * bytes {@code ssh-keygen} hashes). The {@code Ed25519KeyMaterialTest} pins this equivalence.
+ * therefore compute the SHA256 form directly over the wire-encoded public key (the same
+ * bytes {@code ssh-keygen} hashes). The {@code SshKeyMaterialTest} pins this equivalence.
  */
-public final class Ed25519KeyMaterial {
+public final class SshKeyMaterial {
 
-    private final KeyType keyType;
     private final String fingerprint;
     private final String publicOpenSshLine;
     private final char[] privateOpenSshPem;
 
-    private Ed25519KeyMaterial(KeyType keyType, String fingerprint, String publicOpenSshLine,
-                               char[] privateOpenSshPem) {
-        this.keyType = keyType;
+    private SshKeyMaterial(String fingerprint, String publicOpenSshLine, char[] privateOpenSshPem) {
         this.fingerprint = fingerprint;
         this.publicOpenSshLine = publicOpenSshLine;
         this.privateOpenSshPem = privateOpenSshPem;
     }
 
-    /** Mint a fresh Ed25519 keypair and derive all artefacts. The private key bytes live only in
+    /** Mint a fresh ECDSA P-384 keypair and derive all artefacts. The private key lives only in
      *  the returned PEM (and the transient generator state, which is GC'd). */
-    public static Ed25519KeyMaterial generate() {
+    public static SshKeyMaterial generate() {
         try {
-            KeyPair kp = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
-            PublicKey pub = kp.getPublic();
-            KeyType kt = KeyType.fromKey(pub);
-            byte[] wire = pubKeyWireBytes(pub, kt);
-            String fp = sha256Fingerprint(wire);
-            String pubLine = kt.toString() + " " + Base64.getEncoder().encodeToString(wire);
-
-            EdECPrivateKey sk = (EdECPrivateKey) kp.getPrivate();
-            byte[] seed = sk.getBytes().orElseThrow(() -> new IllegalStateException(
-                    "Ed25519 private key seed unavailable"));
-            char[] pem = openSshPrivatePem(seed);
-            // best-effort wipe of the intermediate seed
-            java.util.Arrays.fill(seed, (byte) 0);
-            return new Ed25519KeyMaterial(kt, fp, pubLine, pem);
+            OpenSshP384 k = OpenSshP384.generate("");
+            return new SshKeyMaterial(sha256Fingerprint(k.publicBlob()), k.publicLine(), k.privatePem());
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("failed to mint Ed25519 SSH key material", e);
+            throw new IllegalStateException("failed to mint SSH key material", e);
         }
     }
 
-    /** The SSH-key-algorithm token ({@code ssh-ed25519}). */
+    /** The SSH-key-algorithm token ({@code ecdsa-sha2-nistp384}). */
     public String keyType() {
-        return keyType.toString();
+        return OpenSshP384.KEY_TYPE;
     }
 
     /** The {@code SHA256:...} fingerprint — the {@code %f} the node pins. NON-SECRET. */
@@ -91,7 +66,7 @@ public final class Ed25519KeyMaterial {
         return fingerprint;
     }
 
-    /** The NON-SECRET OpenSSH public line ({@code ssh-ed25519 AAAA...}). */
+    /** The NON-SECRET OpenSSH public line ({@code ecdsa-sha2-nistp384 AAAA...}). */
     public String publicOpenSshLine() {
         return publicOpenSshLine;
     }
@@ -121,28 +96,10 @@ public final class Ed25519KeyMaterial {
 
     // ── derivation ─────────────────────────────────────────────────────────────────
 
-    private static byte[] pubKeyWireBytes(PublicKey pub, KeyType kt) {
-        Buffer.PlainBuffer buf = new Buffer.PlainBuffer();
-        kt.putPubKeyIntoBuffer(pub, buf);
-        return buf.getCompactData();
-    }
-
     /** {@code "SHA256:" + base64-nopad(SHA-256(wire))} — byte-identical to ssh-keygen -lf / %f. */
     static String sha256Fingerprint(byte[] pubKeyWireBytes) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(pubKeyWireBytes);
         return "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(digest);
-    }
-
-    private static char[] openSshPrivatePem(byte[] ed25519Seed) throws Exception {
-        Ed25519PrivateKeyParameters params = new Ed25519PrivateKeyParameters(ed25519Seed, 0);
-        byte[] openssh = OpenSSHPrivateKeyUtil.encodePrivateKey(params);
-        StringWriter sw = new StringWriter();
-        try (PemWriter pw = new PemWriter(sw)) {
-            pw.writeObject(new PemObject("OPENSSH PRIVATE KEY", openssh));
-        }
-        // params holds a copy of the seed; there is no public clear() — it is GC'd. The body
-        // bytes are the secret; the PEM char[] is the canonical secret carrier from here on.
-        return sw.toString().toCharArray();
     }
 
     /** TEST-ONLY: compute the SHA256 fingerprint of an OpenSSH public line's key bytes — used by

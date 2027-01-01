@@ -17609,6 +17609,12 @@
           },
           "signed" : {
             "type" : "boolean"
+          },
+          "signaturePq" : {
+            "type" : "string"
+          },
+          "publicKeyPq" : {
+            "type" : "string"
           }
         }
       },
@@ -17637,6 +17643,12 @@
           },
           "signed" : {
             "type" : "boolean"
+          },
+          "signaturePq" : {
+            "type" : "string"
+          },
+          "publicKeyPq" : {
+            "type" : "string"
           }
         }
       },
@@ -17767,6 +17779,12 @@
           },
           "signed" : {
             "type" : "boolean"
+          },
+          "signaturePq" : {
+            "type" : "string"
+          },
+          "publicKeyPq" : {
+            "type" : "string"
           }
         }
       },
@@ -17863,6 +17881,12 @@
           },
           "signed" : {
             "type" : "boolean"
+          },
+          "signaturePq" : {
+            "type" : "string"
+          },
+          "publicKeyPq" : {
+            "type" : "string"
           }
         }
       },
@@ -17953,6 +17977,12 @@
           },
           "signed" : {
             "type" : "boolean"
+          },
+          "signaturePq" : {
+            "type" : "string"
+          },
+          "publicKeyPq" : {
+            "type" : "string"
           }
         }
       },
@@ -18014,6 +18044,12 @@
           },
           "signed" : {
             "type" : "boolean"
+          },
+          "signaturePq" : {
+            "type" : "string"
+          },
+          "publicKeyPq" : {
+            "type" : "string"
           }
         }
       },
@@ -18280,6 +18316,12 @@
           },
           "signed" : {
             "type" : "boolean"
+          },
+          "signaturePq" : {
+            "type" : "string"
+          },
+          "publicKeyPq" : {
+            "type" : "string"
           }
         }
       },

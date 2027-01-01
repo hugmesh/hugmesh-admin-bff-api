@@ -137,7 +137,8 @@ public class VpnExportService {
             log.warn("[egress-vpn-export] node={} gen={} served UNSIGNED (no signing key) — agent fails closed",
                     body.node(), body.generation());
         }
-        return new SignedVpnExport(body, hash, sig, signer.publicKeyBase64(), sig != null);
+        return new SignedVpnExport(body, hash, sig, signer.publicKeyBase64(), sig != null,
+                signer.signPq(canonical), signer.pqPublicKeyBase64());
     }
 
     /**

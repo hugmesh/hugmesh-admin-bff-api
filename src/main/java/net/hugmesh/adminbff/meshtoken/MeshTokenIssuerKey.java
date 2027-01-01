@@ -1,8 +1,13 @@
 package net.hugmesh.adminbff.meshtoken;
 
+import net.hugmesh.adminbff.sshkey.OpenSshP384;
+import org.bouncycastle.asn1.x9.X9ECParameters;
+import org.bouncycastle.crypto.ec.CustomNamedCurves;
 import org.bouncycastle.crypto.params.AsymmetricKeyParameter;
+import org.bouncycastle.crypto.params.ECPrivateKeyParameters;
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters;
 import org.bouncycastle.crypto.util.OpenSSHPrivateKeyUtil;
+import org.bouncycastle.math.ec.FixedPointCombMultiplier;
 import org.bouncycastle.util.io.pem.PemObject;
 import org.bouncycastle.util.io.pem.PemReader;
 
@@ -10,14 +15,20 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.StringReader;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.AlgorithmParameters;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
+import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.EdECPrivateKey;
+import java.security.spec.ECGenParameterSpec;
+import java.security.spec.ECParameterSpec;
+import java.security.spec.ECPrivateKeySpec;
 import java.security.spec.EdECPrivateKeySpec;
 import java.security.spec.NamedParameterSpec;
 import java.security.spec.PKCS8EncodedKeySpec;
@@ -25,17 +36,16 @@ import java.util.Arrays;
 import java.util.Base64;
 
 /**
- * The mesh's token-issuer key: an Ed25519 private key that NEVER leaves this process, plus the
- * public artefacts derived from it (the {@code ssh-ed25519 <base64>} line that goes into every
+ * The mesh's token-issuer key: an ECDSA P-384 private key (or Ed25519, for a mesh whose key is
+ * older than that) that NEVER leaves this process, plus the public artefacts derived from it (the {@code <key type> <base64>} line that goes into every
  * token's {@code issuer} field, and its {@code SHA256:} fingerprint as {@code ssh-keygen -lf}
  * prints it, which the trays compare out of band).
  *
  * <h2>Formats</h2>
  * <ul>
  *   <li>OpenSSH ({@code -----BEGIN OPENSSH PRIVATE KEY-----}, what
- *       {@code ssh-keygen -t ed25519 -N ''} writes) — the local stack's and Vault's format.
- *       Parsed with BouncyCastle's {@code OpenSSHPrivateKeyUtil}, the parser this BFF's
- *       {@code sshissue.Ed25519KeyMaterial} already uses for the same format (sshj's key-file
+ *       {@code ssh-keygen -t ecdsa -b 384 -N ''} writes) — the local stack's and Vault's format.
+ *       Parsed with BouncyCastle's {@code OpenSSHPrivateKeyUtil}, the parser sshj's key-file
  *       reader yields a non-JDK key type, and the JDK signer needs an {@code EdECPrivateKey}).
  *       A passphrase-protected key is refused: the server has nobody to type it.</li>
  *   <li>PKCS#8 ({@code -----BEGIN PRIVATE KEY-----}) as a fallback, the
@@ -53,10 +63,10 @@ public final class MeshTokenIssuerKey {
     private final String publicLine;
     private final String fingerprint;
 
-    private MeshTokenIssuerKey(PrivateKey privateKey, byte[] publicKeyRaw) {
+    private MeshTokenIssuerKey(PrivateKey privateKey, String keyType, byte[] publicWireBlob) {
         this.privateKey = privateKey;
-        this.publicWireBlob = wireBlob(publicKeyRaw);
-        this.publicLine = KEY_TYPE + " " + Base64.getEncoder().encodeToString(publicWireBlob);
+        this.publicWireBlob = publicWireBlob;
+        this.publicLine = keyType + " " + Base64.getEncoder().encodeToString(publicWireBlob);
         this.fingerprint = fingerprintOf(publicWireBlob);
     }
 
@@ -87,7 +97,7 @@ public final class MeshTokenIssuerKey {
                 case "OPENSSH PRIVATE KEY" -> fromOpenSsh(pem.getContent(), path);
                 case "PRIVATE KEY" -> fromPkcs8(pem.getContent(), path);
                 default -> throw new IssuerKeyException("The mesh-token issuer key " + path
-                        + " is a " + pem.getType() + "; an Ed25519 OpenSSH or PKCS#8 key is required.");
+                        + " is a " + pem.getType() + "; an ECDSA P-384 or Ed25519 key in OpenSSH or PKCS#8 form is required.");
             };
         } catch (IOException e) {
             throw new IssuerKeyException("The mesh-token issuer key " + path + " is not a PEM key file.");
@@ -104,7 +114,7 @@ public final class MeshTokenIssuerKey {
             byte[] pub = bc.generatePublicKey().getEncoded();
             PrivateKey jdk = KeyFactory.getInstance("Ed25519")
                     .generatePrivate(new EdECPrivateKeySpec(NamedParameterSpec.ED25519, seed.clone()));
-            return new MeshTokenIssuerKey(jdk, pub);
+            return new MeshTokenIssuerKey(jdk, KEY_TYPE, wireBlob(pub));
         } catch (GeneralSecurityException e) {
             throw new IssuerKeyException("The JDK cannot build an Ed25519 key (" + e.getClass().getSimpleName() + ").");
         }
@@ -113,7 +123,7 @@ public final class MeshTokenIssuerKey {
     private static MeshTokenIssuerKey fromOpenSsh(byte[] blob, Path path) {
         if (!"none".equals(openSshCipher(blob))) {
             throw new IssuerKeyException("The mesh-token issuer key " + path + " is passphrase-protected; "
-                    + "the server cannot unlock it. Generate it with ssh-keygen -t ed25519 -N ''.");
+                    + "the server cannot unlock it. Generate it with ssh-keygen -t ecdsa -b 384 -N ''.");
         }
         AsymmetricKeyParameter p;
         try {
@@ -121,8 +131,15 @@ public final class MeshTokenIssuerKey {
         } catch (RuntimeException e) {
             throw new IssuerKeyException("The mesh-token issuer key " + path + " is not a readable OpenSSH key.");
         }
+        if (p instanceof ECPrivateKeyParameters ec) {
+            if (!ec.getParameters().getN().equals(CustomNamedCurves.getByName("secp384r1").getN())) {
+                throw new IssuerKeyException("The mesh-token issuer key " + path + " is not on P-384.");
+            }
+            return fromP384(ec.getD(), path);
+        }
         if (!(p instanceof Ed25519PrivateKeyParameters ed)) {
-            throw new IssuerKeyException("The mesh-token issuer key " + path + " is not an Ed25519 key.");
+            throw new IssuerKeyException("The mesh-token issuer key " + path
+                    + " is not an ECDSA P-384 or Ed25519 key.");
         }
         byte[] seed = ed.getEncoded();
         try {
@@ -132,7 +149,40 @@ public final class MeshTokenIssuerKey {
         }
     }
 
+    /** Build from a P-384 private scalar; the callers have already refused any other curve. */
+    private static MeshTokenIssuerKey fromP384(BigInteger d, Path path) {
+        X9ECParameters curve = CustomNamedCurves.getByName("secp384r1");
+        if (d.signum() <= 0 || d.compareTo(curve.getN()) >= 0) {
+            throw new IssuerKeyException("The mesh-token issuer key " + path + " is out of range.");
+        }
+        try {
+            AlgorithmParameters ap = AlgorithmParameters.getInstance("EC");
+            ap.init(new ECGenParameterSpec("secp384r1"));
+            PrivateKey jdk = KeyFactory.getInstance("EC").generatePrivate(
+                    new ECPrivateKeySpec(d, ap.getParameterSpec(ECParameterSpec.class)));
+            byte[] q = new FixedPointCombMultiplier().multiply(curve.getG(), d).normalize().getEncoded(false);
+            return new MeshTokenIssuerKey(jdk, OpenSshP384.KEY_TYPE, OpenSshP384.publicBlob(q));
+        } catch (GeneralSecurityException e) {
+            throw new IssuerKeyException("The JDK cannot build a P-384 key (" + e.getClass().getSimpleName() + ").");
+        }
+    }
+
+    private static boolean isP384(ECParameterSpec spec) {
+        return spec.getOrder().equals(CustomNamedCurves.getByName("secp384r1").getN());
+    }
+
     private static MeshTokenIssuerKey fromPkcs8(byte[] der, Path path) {
+        try {
+            if (KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(der))
+                    instanceof ECPrivateKey ec) {
+                if (!isP384(ec.getParams())) {
+                    throw new IssuerKeyException("The mesh-token issuer key " + path + " is not on P-384.");
+                }
+                return fromP384(ec.getS(), path);
+            }
+        } catch (GeneralSecurityException notEc) {
+            // not an EC key: try Ed25519 below
+        }
         try {
             PrivateKey k = KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(der));
             byte[] seed = ((EdECPrivateKey) k).getBytes().orElseThrow(
@@ -143,7 +193,7 @@ public final class MeshTokenIssuerKey {
                 Arrays.fill(seed, (byte) 0);
             }
         } catch (GeneralSecurityException | ClassCastException e) {
-            throw new IssuerKeyException("The mesh-token issuer key " + path + " is not an Ed25519 PKCS#8 key.");
+            throw new IssuerKeyException("The mesh-token issuer key " + path + " is not an ECDSA P-384 or Ed25519 PKCS#8 key.");
         }
     }
 
@@ -191,7 +241,7 @@ public final class MeshTokenIssuerKey {
         return SshSigSigner.sign(payload, SshSigSigner.NAMESPACE, privateKey, publicWireBlob);
     }
 
-    /** {@code ssh-ed25519 <base64>} with no comment — the token's {@code issuer} field. */
+    /** {@code <key type> <base64>} with no comment — the token's {@code issuer} field. */
     public String publicLine() {
         return publicLine;
     }

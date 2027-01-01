@@ -1,9 +1,13 @@
 package net.hugmesh.adminbff.meshtoken;
 
+import net.hugmesh.adminbff.sshkey.OpenSshP384;
+
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigInteger;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -12,10 +16,10 @@ import java.security.Signature;
 import java.util.Base64;
 
 /**
- * OpenSSH {@code SSHSIG} signatures, Ed25519 only, with the JDK's own crypto: the exact armored
+ * OpenSSH {@code SSHSIG} signatures, Ed25519 and ECDSA P-384, with the JDK's own crypto: the exact armored
  * text {@code ssh-keygen -Y sign -n <namespace>} writes (PROTOCOL.sshsig).
  *
- * <p>Ed25519 is deterministic, so for the same key, namespace and message this produces the
+ * <p>An ECDSA signature is {@code mpint r || mpint s} over SHA-384. Ed25519 is deterministic, so for the same key, namespace and message this produces the
  * SAME bytes as ssh-keygen. {@code MeshTokenGoldenTest} holds that against a committed
  * ssh-keygen signature, and the cross-check test runs {@code ssh-keygen -Y verify} on our output.
  *
@@ -24,7 +28,7 @@ import java.util.Base64;
  *                || string(SHA-512(message))
  *  blob        = "SSHSIG" || uint32(1) || string(pubkey wire blob) || string(namespace)
  *                || string("") || string("sha512")
- *                || string(string("ssh-ed25519") || string(64-byte signature))
+ *                || string(string(key type) || string(signature))
  *  armor       = "-----BEGIN SSH SIGNATURE-----\n" + base64(blob) in 70-column lines
  *                + "\n-----END SSH SIGNATURE-----\n"
  * </pre>
@@ -42,7 +46,7 @@ public final class SshSigSigner {
     }
 
     /**
-     * Sign {@code message} in {@code namespace} with an Ed25519 key whose SSH public wire blob is
+     * Sign {@code message} in {@code namespace} with a key whose SSH public wire blob is
      * {@code publicWireBlob}; returns the armored signature as US-ASCII bytes (what ssh-keygen
      * writes to {@code <file>.sig}).
      */
@@ -59,14 +63,16 @@ public final class SshSigSigner {
             string(t, HASH.getBytes(StandardCharsets.US_ASCII));
             string(t, digest);
 
-            Signature s = Signature.getInstance("Ed25519");
+            String keyType = keyType(publicWireBlob);
+            boolean ecdsa = OpenSshP384.KEY_TYPE.equals(keyType);
+            Signature s = Signature.getInstance(ecdsa ? "SHA384withECDSAinP1363Format" : "Ed25519");
             s.initSign(privateKey);
             s.update(tbs.toByteArray());
-            byte[] raw = s.sign();
+            byte[] raw = ecdsa ? mpints(s.sign()) : s.sign();
 
             ByteArrayOutputStream sigBlob = new ByteArrayOutputStream();
             DataOutputStream sg = new DataOutputStream(sigBlob);
-            string(sg, "ssh-ed25519".getBytes(StandardCharsets.US_ASCII));
+            string(sg, keyType.getBytes(StandardCharsets.US_ASCII));
             string(sg, raw);
 
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -83,8 +89,23 @@ public final class SshSigSigner {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("Ed25519 SSHSIG signing failed", e);
+            throw new IllegalStateException("SSHSIG signing failed", e);
         }
+    }
+
+    private static String keyType(byte[] publicWireBlob) {
+        int n = ByteBuffer.wrap(publicWireBlob).getInt();
+        return new String(publicWireBlob, 4, n, StandardCharsets.US_ASCII);
+    }
+
+    /** {@code r || s} (fixed width) as the two SSH mpints OpenSSH puts in an ECDSA signature. */
+    private static byte[] mpints(byte[] rs) throws IOException {
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        DataOutputStream o = new DataOutputStream(bos);
+        int half = rs.length / 2;
+        string(o, new BigInteger(1, rs, 0, half).toByteArray());
+        string(o, new BigInteger(1, rs, half, half).toByteArray());
+        return bos.toByteArray();
     }
 
     static String armor(byte[] blob) {
