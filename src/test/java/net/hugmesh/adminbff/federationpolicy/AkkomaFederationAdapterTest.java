@@ -23,9 +23,11 @@ class AkkomaFederationAdapterTest {
     static class Fake {
         String config = "{}";
         int status = 200;
+        final List<String> auth = new java.util.ArrayList<>();
 
         WebClient client() {
             return WebClient.builder().exchangeFunction(req -> {
+                auth.add(req.headers().getFirst("Authorization"));
                 if (status != 200) {
                     return Mono.just(ClientResponse.create(HttpStatus.valueOf(status)).build());
                 }
@@ -200,5 +202,57 @@ class AkkomaFederationAdapterTest {
         var o = new AkkomaFederationAdapter(capturing, true).apply("reject", "bad.example", "spam", true).block();
         assertEquals("applied", o.status());
         assertEquals(List.of("/api/v1/pleroma/admin/config"), posted);
+    }
+
+    @Test
+    void theBearerIsTakenPerRequestSoALaterTokenNeedsNoRestart(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path mount = java.nio.file.Files.createDirectory(dir.resolve("akkoma-admin"));
+        java.nio.file.Path key = mount.resolve("token");
+        Fake f = new Fake();
+        var a = new AkkomaFederationAdapter(f.client(), new AkkomaAdminToken("", key.toString()));
+        assertFalse(a.configured());
+        assertEquals(FederationAdapter.CREDENTIAL_NOT_DELIVERED, a.credential());
+        var o = a.apply("reject", "x.example", true).block();
+        assertEquals("failed", o.status());
+        assertTrue(o.detail().contains("holds no token"), o.detail());
+        assertTrue(f.auth.isEmpty(), "no call is made without a token");
+
+        java.nio.file.Files.writeString(key, "minted");
+        assertTrue(a.configured());
+        assertEquals(FederationAdapter.CREDENTIAL_SET, a.credential());
+        a.live().block();
+        assertEquals("Bearer minted", f.auth.get(f.auth.size() - 1));
+        java.nio.file.Files.writeString(key, "re-minted");
+        a.live().block();
+        assertEquals("Bearer re-minted", f.auth.get(f.auth.size() - 1));
+    }
+
+    @Test
+    void noMountAndNoTokenIsNotMountedAndSaysSo() {
+        var a = new AkkomaFederationAdapter(new Fake().client(), new AkkomaAdminToken(null, null));
+        assertEquals(FederationAdapter.CREDENTIAL_NOT_MOUNTED, a.credential());
+        assertTrue(a.setEnforcing(true).block().detail().contains("not mounted"));
+    }
+
+    @Test
+    void aRefusedTokenIsRejectedUntilAkkomaAcceptsOne() {
+        Fake f = new Fake();
+        var a = new AkkomaFederationAdapter(f.client(), true);
+        assertEquals(FederationAdapter.CREDENTIAL_SET, a.credential());
+        f.status = 401;
+        assertFalse(a.enforcing().block());
+        assertEquals(FederationAdapter.CREDENTIAL_REJECTED, a.credential());
+        f.status = 200;
+        a.live().block();
+        assertEquals(FederationAdapter.CREDENTIAL_SET, a.credential());
+    }
+
+    @Test
+    void aRefusalOfThePublicPeerListSaysNothingAboutTheToken() {
+        Fake f = new Fake();
+        var a = new AkkomaFederationAdapter(f.client(), true);
+        f.status = 403;
+        a.peers().block();
+        assertEquals(FederationAdapter.CREDENTIAL_SET, a.credential());
     }
 }

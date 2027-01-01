@@ -107,13 +107,37 @@ public class FederationPolicyService {
                     out.put("unmanaged", unmanaged);
                     out.put("peers", t.getT4());
                     out.put("relays", t.getT5());
-                    if (!a.configured()) {
+                    String credential = a.credential();
+                    out.put("credential", credential);
+                    String missing = missingCredentialNote(s, credential);
+                    if (missing != null) {
+                        out.put("note", missing);
+                    } else if (!a.configured()) {
                         out.put("note", "This deployment has no admin credential for " + s.id()
                                 + ", so rules are stored but cannot be applied.");
                     } else if (!t.getT6()) {
                         out.put("note", "The service's policy engine is not switched on, so rules do nothing yet.");
                     }
                     return out;
+    }
+
+    /**
+     * The note for a credential link that is known to be missing or refused, naming it; null when
+     * the credential is set or the adapter cannot say which link is missing.
+     */
+    static String missingCredentialNote(FedService s, String credential) {
+        return switch (credential) {
+            case FederationAdapter.CREDENTIAL_NOT_MOUNTED -> "admin-bff is given no admin credential for " + s.id()
+                    + ": no token is set and the Secret that carries it is not mounted, so rules are stored"
+                    + " but cannot be applied.";
+            case FederationAdapter.CREDENTIAL_NOT_DELIVERED -> "admin-bff has the Secret for " + s.id()
+                    + "'s admin credential mounted, but it holds no token yet: it was not minted into Vault, or"
+                    + " the ExternalSecret has not copied it yet (it refreshes every hour). Rules are stored and"
+                    + " apply once it arrives, with no restart.";
+            case FederationAdapter.CREDENTIAL_REJECTED -> s.id() + " refused admin-bff's admin credential (it may"
+                    + " have been revoked or have expired), so rules are stored but cannot be applied.";
+            default -> null;
+        };
     }
 
     /** Add (or re-apply) one rule. Returns the stored rule's status. */
