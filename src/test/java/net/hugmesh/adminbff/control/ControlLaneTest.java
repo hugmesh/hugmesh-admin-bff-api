@@ -13,7 +13,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 class ControlLaneTest {
 
     private static LaneInfo detect(String lane, String runtime, boolean k8s, boolean container, boolean argo) {
-        return ControlLane.detect(new Inputs(lane, runtime, k8s, container, argo));
+        return detect(lane, runtime, k8s, container, argo, false);
+    }
+
+    private static LaneInfo detect(String lane, String runtime, boolean k8s, boolean container, boolean argo,
+                                   boolean composeAgent) {
+        return ControlLane.detect(new Inputs(lane, runtime, k8s, container, argo, composeAgent));
     }
 
     @Test
@@ -22,7 +27,7 @@ class ControlLaneTest {
         assertThat(i.lane()).isEqualTo("compose");
         assertThat(i.source()).isEqualTo("declared");
         assertThat(i.runtime()).isEqualTo("docker");
-        assertThat(i.controls()).as("no controls are implemented for compose yet").isEmpty();
+        assertThat(i.controls()).as("no control agent configured, so no controls").isEmpty();
     }
 
     @Test
@@ -55,6 +60,23 @@ class ControlLaneTest {
     void argo_never_makes_a_non_cluster_lane_look_controllable() {
         assertThat(detect("compose", "", false, true, true).controls()).isEmpty();
         assertThat(detect("device", "", false, false, true).controller()).isEqualTo("none");
+    }
+
+    @Test
+    void the_compose_lane_offers_start_stop_restart_only_with_its_control_agent() {
+        LaneInfo on = detect("compose", "docker", false, true, false, true);
+        assertThat(on.controls()).containsExactly("start", "stop", "restart");
+        assertThat(on.controller()).isEqualTo("control-agent");
+        assertThat(detect("compose", "", false, true, false, false).controls()).isEmpty();
+        assertThat(detect("compose", "", false, true, false, false).controller()).isEqualTo("none");
+    }
+
+    @Test
+    void a_control_agent_never_makes_another_lane_offer_docker_controls() {
+        assertThat(detect("cluster", "", true, true, false, true).controls()).isEmpty();
+        assertThat(detect("device", "", false, false, false, true).controls()).isEmpty();
+        assertThat(detect("cluster", "", true, true, true, true).controls())
+                .containsExactlyElementsOf(ControlLane.CLUSTER_CONTROLS);
     }
 
     @Test

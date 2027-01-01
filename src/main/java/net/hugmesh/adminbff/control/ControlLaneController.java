@@ -24,13 +24,15 @@ public class ControlLaneController {
     private final String declaredLane;
     private final String declaredRuntime;
     private final ArgoAdminService argo;
+    private final boolean composeAgent;
 
     public ControlLaneController(@Value("${app.control.lane:}") String declaredLane,
                                  @Value("${app.control.runtime:}") String declaredRuntime,
-                                 ArgoAdminService argo) {
+                                 ArgoAdminService argo, ComposeControlConfig.Agent composeAgent) {
         this.declaredLane = declaredLane;
         this.declaredRuntime = declaredRuntime;
         this.argo = argo;
+        this.composeAgent = composeAgent.configured();
     }
 
     @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
@@ -39,6 +41,6 @@ public class ControlLaneController {
     public Mono<LaneInfo> lane() {
         return Mono.fromSupplier(() -> ControlLane.detect(new Inputs(declaredLane, declaredRuntime,
                 System.getenv("KUBERNETES_SERVICE_HOST") != null, Files.exists(Path.of("/.dockerenv")),
-                argo.available())));
+                argo.available(), composeAgent)));
     }
 }
