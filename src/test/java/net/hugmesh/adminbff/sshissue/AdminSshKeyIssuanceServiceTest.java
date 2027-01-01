@@ -224,7 +224,7 @@ class AdminSshKeyIssuanceServiceTest {
             AdminSshKeyIssuanceService.IssueResult r = svc(true).issue("alice", DEV_X, superadmin()).block();
             assertThat(r.issuedKeyId()).isNotBlank();
             assertThat(r.fingerprint()).startsWith("SHA256:");
-            assertThat(r.publicKey()).startsWith("ecdsa-sha2-nistp384 ");
+            assertThat(r.publicKey()).startsWith("ssh-ed25519 ");
 
             // the backing license now pins this fp, and the node export carries it.
             assertThat(licenses.listActiveAll().collectList().block()).hasSize(1);

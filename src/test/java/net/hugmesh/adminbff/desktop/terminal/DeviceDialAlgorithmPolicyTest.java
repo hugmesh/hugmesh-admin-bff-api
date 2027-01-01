@@ -37,19 +37,17 @@ class DeviceDialAlgorithmPolicyTest {
     // ── The policy itself, as literals ──────────────────────────────────────────────────────────
 
     @Test
-    void keyExchange_isP384First_thenX25519_plusTheExtInfoMarker() {
+    void keyExchange_isX25519Only_plusTheExtInfoMarker() {
         assertThat(DeviceDialAlgorithmPolicy.KEY_EXCHANGE).containsExactly(
-                "ecdh-sha2-nistp384",
                 "curve25519-sha256",
                 "curve25519-sha256@libssh.org",
                 "ext-info-c");
     }
 
     @Test
-    void keyAlgorithms_areEd25519AndP384_plusRsaSha2ForAnRsaDialKey() {
+    void keyAlgorithms_areEd25519_plusRsaSha2ForAnRsaDialKey() {
         assertThat(DeviceDialAlgorithmPolicy.KEY_ALGORITHMS).containsExactly(
                 "ssh-ed25519",
-                "ecdsa-sha2-nistp384",
                 "rsa-sha2-512",
                 "rsa-sha2-256");
     }
@@ -104,6 +102,7 @@ class DeviceDialAlgorithmPolicyTest {
                         "diffie-hellman-group18-sha512",
                         "diffie-hellman-group18-sha512@ssh.com",
                         "ecdh-sha2-nistp256",
+                        "ecdh-sha2-nistp384",
                         "ecdh-sha2-nistp521");
 
         assertThat(dropped(names(defaults.getKeyAlgorithms()),
@@ -113,6 +112,7 @@ class DeviceDialAlgorithmPolicyTest {
                         "ssh-rsa",
                         "ssh-dss",
                         "ecdsa-sha2-nistp256",
+                        "ecdsa-sha2-nistp384",
                         "ecdsa-sha2-nistp521",
                         "ssh-ed25519-cert-v01@openssh.com",
                         "ssh-rsa-cert-v01@openssh.com",
@@ -168,10 +168,11 @@ class DeviceDialAlgorithmPolicyTest {
         assertThat(names(policy.getKeyExchangeFactories()))
                 .noneMatch(n -> n.contains("sha1"))
                 .noneMatch(n -> n.startsWith("diffie-hellman"))
-                .doesNotContain("ecdh-sha2-nistp256");
+                .noneMatch(n -> n.startsWith("ecdh-sha2-nistp"));
         assertThat(names(policy.getKeyAlgorithms()))
-                .doesNotContain("ssh-rsa", "ssh-dss", "ecdsa-sha2-nistp256")
-                .noneMatch(n -> n.contains("cert-v01"));
+                .doesNotContain("ssh-rsa", "ssh-dss")
+                .noneMatch(n -> n.contains("cert-v01"))
+                .noneMatch(n -> n.startsWith("ecdsa-"));
         assertThat(names(policy.getCipherFactories()))
                 .noneMatch(n -> n.contains("cbc"))
                 .noneMatch(n -> n.contains("ctr"))
@@ -229,11 +230,8 @@ class DeviceDialAlgorithmPolicyTest {
     @Test
     void thePolicyIntersectsTheHardenedNodeSshdConfig_inEveryCategory() {
         List<String> nodeKex = List.of(
-                "mlkem768x25519-sha256", "sntrup761x25519-sha512", "ecdh-sha2-nistp384");
-        List<String> nodeHostKeys = List.of("ecdsa-sha2-nistp384", "ssh-ed25519");
-        // A node imaged before 2027 offers only these; the dial must still reach it.
-        List<String> olderNodeKex = List.of(
                 "sntrup761x25519-sha512", "curve25519-sha256", "curve25519-sha256@libssh.org");
+        List<String> nodeHostKeys = List.of("ssh-ed25519");
         List<String> nodeCiphers = List.of("aes256-gcm@openssh.com", "chacha20-poly1305@openssh.com");
         List<String> nodeMacs =
                 List.of("hmac-sha2-512-etm@openssh.com", "hmac-sha2-256-etm@openssh.com");
@@ -246,12 +244,7 @@ class DeviceDialAlgorithmPolicyTest {
         // And the negotiated result is predictable, because the CLIENT's order decides: the first
         // policy entry the node also offers wins. Recorded so a reordering is a visible decision.
         assertThat(firstCommon(DeviceDialAlgorithmPolicy.KEY_EXCHANGE, nodeKex))
-                .isEqualTo("ecdh-sha2-nistp384");
-        assertThat(firstCommon(DeviceDialAlgorithmPolicy.KEY_EXCHANGE, olderNodeKex))
                 .isEqualTo("curve25519-sha256");
-        // Devices are pinned to their Ed25519 host key, so that one must keep winning.
-        assertThat(firstCommon(DeviceDialAlgorithmPolicy.KEY_ALGORITHMS, nodeHostKeys))
-                .isEqualTo("ssh-ed25519");
         assertThat(firstCommon(DeviceDialAlgorithmPolicy.CIPHERS, nodeCiphers))
                 .isEqualTo("aes256-gcm@openssh.com");
         assertThat(firstCommon(DeviceDialAlgorithmPolicy.MACS, nodeMacs))

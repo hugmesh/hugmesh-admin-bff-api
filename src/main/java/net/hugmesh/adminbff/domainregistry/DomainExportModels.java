@@ -133,21 +133,12 @@ public final class DomainExportModels {
      * agent fail-closes and keeps its last-good cache); {@code publicKey} advertises the
      * verifying half (base64 X.509) when configured; {@code signed} mirrors
      * {@code signature != null}.
-     * {@code signaturePq}/{@code publicKeyPq} are the ML-DSA-87 pair over the same bytes, null
-     * when no such key is configured (see {@code RegistrySigner}).
      */
     public record SignedDomainExport(
             DomainExportBody body,
             String contentHash,
             String signature,
             String publicKey,
-            boolean signed,
-            String signaturePq,
-            String publicKeyPq) {
-
-        /** An envelope without the post-quantum signature. */
-        public SignedDomainExport(DomainExportBody body, String contentHash, String signature, String publicKey, boolean signed) {
-            this(body, contentHash, signature, publicKey, signed, null, null);
-        }
+            boolean signed) {
     }
 }

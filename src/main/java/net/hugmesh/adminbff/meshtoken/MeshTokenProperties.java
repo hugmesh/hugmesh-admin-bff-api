@@ -36,7 +36,7 @@ public class MeshTokenProperties {
     private boolean enabled = false;
     /** The mesh id carried in every token ({@code ^[a-z0-9][a-z0-9-]{0,62}$}). */
     private String mesh = "hugmesh-local";
-    /** Path of the issuer's ECDSA P-384 (or older Ed25519) private key (OpenSSH or PKCS#8 PEM). Read only when enabled. */
+    /** Path of the issuer's Ed25519 private key (OpenSSH or PKCS#8 PEM). Read only when enabled. */
     private String issuerKeyPath = "";
     /** {@code <domain>=<https url or onion url>[,...]}. */
     private String loginServers = "";

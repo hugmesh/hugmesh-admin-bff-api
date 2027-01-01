@@ -659,13 +659,6 @@ app:
     signing-key: "${APP_REGISTRY_SIGNING_KEY:}"
     signing-key-path: "${APP_REGISTRY_SIGNING_KEY_PATH:}"
     public-key: "${APP_REGISTRY_PUBLIC_KEY:}"
-    # The same trio for the post-quantum signature (ML-DSA-87, PKCS#8 / X.509) that is served
-    # BESIDE Ed25519 as signaturePq. Unset = not served. Nodes with the ML-DSA public half baked
-    # in require both, so set this key here BEFORE baking its public half
-    # (hugmesh-generator docs/DEVICE-REGISTRY-KEY-ROTATION.md).
-    pq-signing-key: "${APP_REGISTRY_PQ_SIGNING_KEY:}"
-    pq-signing-key-path: "${APP_REGISTRY_PQ_SIGNING_KEY_PATH:}"
-    pq-public-key: "${APP_REGISTRY_PQ_PUBLIC_KEY:}"
     # ── HEADSCALE-ANCHORED machine_key_fp AUTO-CAPTURE (SHIPS DARK / ADVISORY) ──────
     # Headscale is the trust gate (it MINTS the machine keys). The superadmin picks an
     # enrolled node from a headscale-backed PENDING list and assigns owner_type/domain/

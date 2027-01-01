@@ -161,8 +161,7 @@ public class TorExportService {
             log.warn("[tor-export] node={} gen={} served UNSIGNED (no signing key) — agent fails closed",
                     body.node(), body.generation());
         }
-        return new SignedTorExport(body, hash, sig, signer.publicKeyBase64(), sig != null,
-                signer.signPq(canonical), signer.pqPublicKeyBase64());
+        return new SignedTorExport(body, hash, sig, signer.publicKeyBase64(), sig != null);
     }
 
     /**
