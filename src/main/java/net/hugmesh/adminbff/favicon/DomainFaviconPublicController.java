@@ -57,7 +57,7 @@ public class DomainFaviconPublicController {
         return service.touchIconForHost(host(request)).map(DomainFaviconPublicController::serve);
     }
 
-    public static String host(ServerHttpRequest request) {
+    static String host(ServerHttpRequest request) {
         String forwarded = request.getHeaders().getFirst("X-Forwarded-Host");
         if (forwarded != null && !forwarded.isBlank()) {
             return forwarded;

@@ -18,16 +18,15 @@ public class DomainThemeRepository {
 
     private static final String UPSERT = """
             INSERT INTO domain_theme
-                (domain, preset, ramp, style, decor, effect, primary_hex, secondary_hex, updated_at,
+                (domain, preset, ramp, style, decor, primary_hex, secondary_hex, updated_at,
                  updated_by, rendered_css, rendered_by)
-            VALUES (:domain, :preset, :ramp, :style, :decor, :effect, :primaryHex, :secondaryHex, now(),
+            VALUES (:domain, :preset, :ramp, :style, :decor, :primaryHex, :secondaryHex, now(),
                     :updatedBy, :renderedCss, :renderedBy)
             ON CONFLICT (domain) DO UPDATE SET
                 preset = EXCLUDED.preset,
                 ramp = EXCLUDED.ramp,
                 style = EXCLUDED.style,
                 decor = EXCLUDED.decor,
-                effect = EXCLUDED.effect,
                 primary_hex = EXCLUDED.primary_hex,
                 secondary_hex = EXCLUDED.secondary_hex,
                 updated_at = now(),
@@ -37,41 +36,15 @@ public class DomainThemeRepository {
             """;
 
     private static final String SELECT_ALL = """
-            SELECT domain, preset, ramp, style, decor, effect, primary_hex, secondary_hex, updated_by,
+            SELECT domain, preset, ramp, style, decor, primary_hex, secondary_hex, updated_by,
                    rendered_css, rendered_by
             FROM domain_theme ORDER BY domain
             """;
 
     private static final String SELECT_ONE = """
-            SELECT domain, preset, ramp, style, decor, effect, primary_hex, secondary_hex, updated_by,
+            SELECT domain, preset, ramp, style, decor, primary_hex, secondary_hex, updated_by,
                    rendered_css, rendered_by
             FROM domain_theme WHERE domain = :domain
-            """;
-
-    /**
-     * The theme for a request host. {@code d} is the registered domain the host is, or is a
-     * subdomain of (the longest match, the same rule as the per-domain favicon). A theme row may
-     * be keyed by the web domain (a superadmin typed it), by the brand (what a domain admin's own
-     * scope is), or, on a mesh with one sign-in issuer, by that issuer's "default" brand. The most
-     * specific row wins. A disabled domain's own rows are not used.
-     */
-    private static final String SELECT_FOR_HOST = """
-            WITH d AS (
-                SELECT cluster_domain, brand, enabled
-                FROM domain_registry
-                WHERE lower(cluster_domain) = :host
-                   OR right(:host, length(cluster_domain) + 1) = '.' || lower(cluster_domain)
-                ORDER BY length(cluster_domain) DESC
-                LIMIT 1)
-            SELECT t.domain, t.preset, t.ramp, t.style, t.decor, t.effect, t.primary_hex,
-                   t.secondary_hex, t.updated_by, t.rendered_css, t.rendered_by
-            FROM domain_theme t LEFT JOIN d ON d.enabled
-            WHERE lower(t.domain) = lower(d.cluster_domain)
-               OR t.domain = d.brand
-               OR (:single AND t.domain = 'default')
-            ORDER BY CASE WHEN lower(t.domain) = lower(d.cluster_domain) THEN 0
-                          WHEN t.domain = d.brand THEN 1 ELSE 2 END
-            LIMIT 1
             """;
 
     private final R2dbcEntityTemplate template;
@@ -95,16 +68,6 @@ public class DomainThemeRepository {
                 .one();
     }
 
-    /** The row for a request host, or empty: see {@link #SELECT_FOR_HOST}. {@code host} is already
-     *  normalised (lower case, no port). */
-    Mono<DomainTheme> findForHost(String host, boolean singleIssuer) {
-        return template.getDatabaseClient().sql(SELECT_FOR_HOST)
-                .bind("host", host)
-                .bind("single", singleIssuer)
-                .map(DomainThemeRepository::map)
-                .one();
-    }
-
     public Mono<DomainTheme> upsert(DomainTheme t) {
         return template.getDatabaseClient().sql(UPSERT)
                 .bind("domain", t.domain())
@@ -112,7 +75,6 @@ public class DomainThemeRepository {
                 .bind("ramp", t.ramp())
                 .bind("style", t.style())
                 .bind("decor", t.decor())
-                .bind("effect", t.effect() == null ? DomainTheme.THEME_EFFECT : t.effect())
                 .bind("primaryHex", t.primaryHex() == null ? io.r2dbc.spi.Parameters.in(String.class) : io.r2dbc.spi.Parameters.in(t.primaryHex()))
                 .bind("secondaryHex", t.secondaryHex() == null ? io.r2dbc.spi.Parameters.in(String.class) : io.r2dbc.spi.Parameters.in(t.secondaryHex()))
                 .bind("updatedBy", t.updatedBy() == null ? io.r2dbc.spi.Parameters.in(String.class) : io.r2dbc.spi.Parameters.in(t.updatedBy()))
@@ -136,7 +98,6 @@ public class DomainThemeRepository {
                 row.get("ramp", String.class),
                 row.get("style", String.class),
                 row.get("decor", String.class),
-                row.get("effect", String.class),
                 row.get("primary_hex", String.class),
                 row.get("secondary_hex", String.class),
                 row.get("updated_by", String.class),

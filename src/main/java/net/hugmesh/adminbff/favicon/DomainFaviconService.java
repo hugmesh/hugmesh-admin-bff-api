@@ -157,7 +157,7 @@ public class DomainFaviconService {
      * without a port or a trailing dot. Null for anything that is not a plain DNS name (an IP
      * literal in brackets, odd characters), which then gets the default icon.
      */
-    public static String normalizeHost(String raw) {
+    static String normalizeHost(String raw) {
         if (raw == null) {
             return null;
         }
