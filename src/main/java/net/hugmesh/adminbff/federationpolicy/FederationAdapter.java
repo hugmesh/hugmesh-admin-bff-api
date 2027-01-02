@@ -9,8 +9,26 @@ public interface FederationAdapter {
 
     FedService service();
 
+    String CREDENTIAL_SET = "set";
+    /** A credential is set but the service refused it on the last admin call (revoked or expired). */
+    String CREDENTIAL_REJECTED = "rejected";
+    /** Nothing hands admin-bff a credential: not set, and the Secret it comes from is not mounted. */
+    String CREDENTIAL_NOT_MOUNTED = "not-mounted";
+    /** The Secret is mounted but holds no credential yet (not minted into Vault, or not synced). */
+    String CREDENTIAL_NOT_DELIVERED = "not-delivered";
+    String CREDENTIAL_MISSING = "missing";
+
     /** False when this deployment has no admin credential for the service (the console says so). */
     boolean configured();
+
+    /**
+     * Where the admin credential stands: {@link #CREDENTIAL_SET}, {@link #CREDENTIAL_REJECTED},
+     * {@link #CREDENTIAL_NOT_MOUNTED}, {@link #CREDENTIAL_NOT_DELIVERED}, or
+     * {@link #CREDENTIAL_MISSING} when the adapter cannot tell which link is missing.
+     */
+    default String credential() {
+        return configured() ? CREDENTIAL_SET : CREDENTIAL_MISSING;
+    }
 
     /** Servers this service currently federates with (empty when it cannot tell). */
     Mono<List<String>> peers();

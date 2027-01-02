@@ -171,4 +171,33 @@ class FederationPolicyServiceTest {
                 () -> s.relay(FedService.MATRIX, "a", "https://r.example/actor", true).block());
         assertTrue(FedService.AKKOMA.supportsRelays());
     }
+
+    static class NoCredentialAdapter extends FakeAdapter {
+        final String credential;
+        NoCredentialAdapter(String credential) { super(FedService.AKKOMA, FederationAdapter.Outcome.applied()); this.credential = credential; }
+        @Override public boolean configured() {
+            return FederationAdapter.CREDENTIAL_SET.equals(credential) || FederationAdapter.CREDENTIAL_REJECTED.equals(credential);
+        }
+        @Override public String credential() { return credential; }
+    }
+
+    @Test
+    void theOverviewNamesWhichCredentialLinkIsMissing() {
+        var notMounted = svc(new MemStore(), new NoCredentialAdapter(FederationAdapter.CREDENTIAL_NOT_MOUNTED)).overview(FedService.AKKOMA).block();
+        assertEquals("not-mounted", notMounted.get("credential"));
+        org.junit.jupiter.api.Assertions.assertTrue(((String) notMounted.get("note")).contains("not mounted"));
+
+        var notDelivered = svc(new MemStore(), new NoCredentialAdapter(FederationAdapter.CREDENTIAL_NOT_DELIVERED))
+                .overview(FedService.AKKOMA).block();
+        assertEquals("not-delivered", notDelivered.get("credential"));
+        org.junit.jupiter.api.Assertions.assertTrue(((String) notDelivered.get("note")).contains("not minted into Vault"));
+
+        var rejected = svc(new MemStore(), new NoCredentialAdapter(FederationAdapter.CREDENTIAL_REJECTED)).overview(FedService.AKKOMA).block();
+        assertEquals("rejected", rejected.get("credential"));
+        org.junit.jupiter.api.Assertions.assertTrue(((String) rejected.get("note")).contains("refused"));
+
+        var set = svc(new MemStore(), new NoCredentialAdapter(FederationAdapter.CREDENTIAL_SET)).overview(FedService.AKKOMA).block();
+        assertEquals("set", set.get("credential"));
+        org.junit.jupiter.api.Assertions.assertNull(set.get("note"));
+    }
 }

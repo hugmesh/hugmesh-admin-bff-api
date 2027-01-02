@@ -9,6 +9,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.ExchangeFunction;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
@@ -40,22 +43,71 @@ public class AkkomaFederationAdapter implements FederationAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(AkkomaFederationAdapter.class);
     static final String SIMPLE_POLICY = "Pleroma.Web.ActivityPub.MRF.SimplePolicy";
+    /** Every endpoint that needs the admin bearer lives under here (the peer list does not). */
+    static final String ADMIN_API = "/api/v1/pleroma/admin/";
     /** Reason written when the admin gave none (Akkoma may show it publicly, so it says nothing more). */
     static final String DEFAULT_REASON = "No reason given";
     private static final Duration TIMEOUT = Duration.ofSeconds(15);
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final WebClient web;
-    private final boolean configured;
+    private final AkkomaAdminToken token;
+    /** True after Akkoma last answered an admin call with 401 or 403; false after it last accepted one. */
+    private volatile boolean rejected;
 
-    public AkkomaFederationAdapter(WebClient web, boolean configured) {
-        this.web = web;
-        this.configured = configured;
+    /**
+     * The bearer is added per request from {@code token}, so a token that arrives (or changes)
+     * after start is used without a restart.
+     */
+    public AkkomaFederationAdapter(WebClient web, AkkomaAdminToken token) {
+        this.token = token;
+        this.web = web.mutate().filter(this::withToken).build();
+    }
+
+    /** Send the current bearer, and note whether Akkoma accepted it on an admin call. */
+    private Mono<ClientResponse> withToken(ClientRequest req, ExchangeFunction next) {
+        String t = token.current();
+        ClientRequest withAuth = ClientRequest.from(req).headers(h -> {
+            h.remove(HttpHeaders.AUTHORIZATION);
+            applyAuth(h, t);
+        }).build();
+        if (t == null || !req.url().getPath().startsWith(ADMIN_API)) {
+            return next.exchange(withAuth);
+        }
+        return next.exchange(withAuth).doOnNext(resp -> {
+            int code = resp.statusCode().value();
+            if (code == 401 || code == 403) {
+                rejected = true;
+            } else if (resp.statusCode().is2xxSuccessful()) {
+                rejected = false;
+            }
+        });
+    }
+
+    /** Tests: a fixed stand-in token when {@code configured}, none otherwise. */
+    AkkomaFederationAdapter(WebClient web, boolean configured) {
+        this(web, AkkomaAdminToken.fixed(configured ? "test-token" : null));
     }
 
     @Override public FedService service() { return FedService.AKKOMA; }
 
-    @Override public boolean configured() { return configured; }
+    @Override public boolean configured() { return token.current() != null; }
+
+    @Override
+    public String credential() {
+        return switch (token.state()) {
+            case SET -> rejected ? CREDENTIAL_REJECTED : CREDENTIAL_SET;
+            case NOT_DELIVERED -> CREDENTIAL_NOT_DELIVERED;
+            case NOT_MOUNTED -> CREDENTIAL_NOT_MOUNTED;
+        };
+    }
+
+    /** Why a change was not even tried: which link is missing, in the words the console shows. */
+    private String noCredential() {
+        return token.state() == AkkomaAdminToken.State.NOT_DELIVERED
+                ? "no Akkoma admin credential has reached admin-bff yet: the akkoma-admin Secret it reads holds no token"
+                : "no Akkoma admin credential is configured for admin-bff: no token is set and the akkoma-admin Secret is not mounted";
+    }
 
     @Override
     public Mono<List<String>> peers() {
@@ -131,8 +183,8 @@ public class AkkomaFederationAdapter implements FederationAdapter {
 
     @Override
     public Mono<Outcome> apply(String kind, String domain, String reason, boolean add) {
-        if (!configured) {
-            return Mono.just(Outcome.failed("no Akkoma admin credential is configured for admin-bff"));
+        if (!configured()) {
+            return Mono.just(Outcome.failed(noCredential()));
         }
         return config().flatMap(root -> applyTo(root, kind, domain, reason, add)).onErrorResume(e -> {
             log.warn("[federation] akkoma {} {} {} failed: {}", add ? "add" : "remove", kind, domain, e.toString());
@@ -253,8 +305,8 @@ public class AkkomaFederationAdapter implements FederationAdapter {
 
     @Override
     public Mono<Outcome> setEnforcing(boolean on) {
-        if (!configured) {
-            return Mono.just(Outcome.failed("no Akkoma admin credential is configured for admin-bff"));
+        if (!configured()) {
+            return Mono.just(Outcome.failed(noCredential()));
         }
         return config().flatMap(root -> postMrf(mrfWithPolicy(root, on)).thenReturn(Outcome.applied()))
                 .onErrorResume(e -> Mono.just(Outcome.failed(brief(e))));
@@ -340,8 +392,8 @@ public class AkkomaFederationAdapter implements FederationAdapter {
 
     @Override
     public Mono<Outcome> relay(String url, boolean add) {
-        if (!configured) {
-            return Mono.just(Outcome.failed("no Akkoma admin credential is configured for admin-bff"));
+        if (!configured()) {
+            return Mono.just(Outcome.failed(noCredential()));
         }
         ObjectNode body = JSON.createObjectNode().put("relay_url", url);
         Mono<Void> call = add
