@@ -7507,6 +7507,50 @@
         }
       }
     },
+    "/bff/admin/content-editors/reconnect" : {
+      "post" : {
+        "tags" : [ "content-edit-controller" ],
+        "summary" : "Reconnect the page editors to GitHub",
+        "operationId" : "contentEditorsReconnect",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/content-editors/disconnect" : {
+      "post" : {
+        "tags" : [ "content-edit-controller" ],
+        "summary" : "Disconnect the page editors from GitHub",
+        "operationId" : "contentEditorsDisconnect",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/cloud-backups" : {
       "get" : {
         "tags" : [ "backup-admin-controller" ],
@@ -11835,6 +11879,36 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/LaneInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/content-editors/proposals" : {
+      "get" : {
+        "tags" : [ "content-edit-controller" ],
+        "summary" : "The page editors' open proposed changes on GitHub",
+        "operationId" : "contentEditorsProposals",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "object"
+                  }
                 }
               }
             }

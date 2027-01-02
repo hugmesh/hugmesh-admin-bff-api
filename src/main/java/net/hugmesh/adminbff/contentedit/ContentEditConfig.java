@@ -48,12 +48,14 @@ public class ContentEditConfig {
      * {@code pull-request} mode. With no usable token the admin service still starts: a build can
      * turn the editors on before the operator has put the token in place, and every edit then
      * says what is missing (it used to refuse to start, which took the whole admin console down).
+     * Either writer sits behind the Disconnect switch ({@link DisconnectableRepoWriter}).
      */
     @Bean
     @ConditionalOnProperty(name = "app.contentedit.mode", havingValue = "pull-request")
-    RepoWriter gitHubPrWriter(GitHubContentAccess access, ObjectMapper mapper) {
-        return access.client().<RepoWriter>map(c -> new GitHubPrWriter(c, mapper))
+    RepoWriter gitHubPrWriter(GitHubContentAccess access, ContentEditConnection connection, ObjectMapper mapper) {
+        RepoWriter w = access.client().<RepoWriter>map(c -> new GitHubPrWriter(c, mapper))
                 .orElseGet(() -> new MissingTokenRepoWriter(access.tokenProblem()));
+        return new DisconnectableRepoWriter(w, connection);
     }
 
     @Bean
