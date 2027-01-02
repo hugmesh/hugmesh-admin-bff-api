@@ -24,9 +24,12 @@ public final class ControlLane {
     public static final List<String> CLUSTER_CONTROLS =
             List.of("sync", "restart", "stop", "start", "scale", "delete-pod", "logs", "resources");
 
+    /** The Docker lane's controls, served by its control agent ({@link ComposeControlController}). */
+    public static final List<String> COMPOSE_CONTROLS = List.of("start", "stop", "restart");
+
     /** What the host tells us. */
     public record Inputs(String declaredLane, String declaredRuntime, boolean kubernetesApi,
-                         boolean insideContainer, boolean argoAvailable) {
+                         boolean insideContainer, boolean argoAvailable, boolean composeAgent) {
     }
 
     /** The answer the console renders. {@code controls} is what is IMPLEMENTED for this lane today. */
@@ -57,8 +60,10 @@ public final class ControlLane {
             };
         }
         boolean argo = "cluster".equals(lane) && in.argoAvailable();
-        return new LaneInfo(lane, wasDeclared ? "declared" : "detected", runtime, argo ? "argocd" : "none",
-                argo ? CLUSTER_CONTROLS : List.of());
+        boolean agent = "compose".equals(lane) && in.composeAgent();
+        List<String> controls = argo ? CLUSTER_CONTROLS : agent ? COMPOSE_CONTROLS : List.of();
+        String controller = argo ? "argocd" : agent ? "control-agent" : "none";
+        return new LaneInfo(lane, wasDeclared ? "declared" : "detected", runtime, controller, controls);
     }
 
     private static String guess(Inputs in) {

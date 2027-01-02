@@ -7507,6 +7507,50 @@
         }
       }
     },
+    "/bff/admin/control/compose/units/{service}/{verb}" : {
+      "post" : {
+        "tags" : [ "compose-control-controller" ],
+        "summary" : "Start, stop or restart one Docker lane service (type its name to confirm)",
+        "operationId" : "composeControlAct",
+        "parameters" : [ {
+          "name" : "service",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "verb",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComposeActRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComposeActResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bff/admin/content-editors/reconnect" : {
       "post" : {
         "tags" : [ "content-edit-controller" ],
@@ -11879,6 +11923,25 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/LaneInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bff/admin/control/compose/units" : {
+      "get" : {
+        "tags" : [ "compose-control-controller" ],
+        "summary" : "The Docker lane's services and what can be done to each",
+        "operationId" : "composeControlUnits",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComposeUnits"
                 }
               }
             }
@@ -17351,6 +17414,29 @@
           }
         }
       },
+      "ComposeActRequest" : {
+        "type" : "object",
+        "properties" : {
+          "confirm" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ComposeActResult" : {
+        "type" : "object",
+        "properties" : {
+          "service" : {
+            "type" : "string"
+          },
+          "verb" : {
+            "type" : "string"
+          },
+          "containers" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "StartBackupRequest" : {
         "required" : [ "scope", "target" ],
         "type" : "object",
@@ -19262,6 +19348,76 @@
             "items" : {
               "type" : "string"
             }
+          }
+        }
+      },
+      "ComposeContainer" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "image" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "health" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string"
+          },
+          "restartCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ComposeUnit" : {
+        "type" : "object",
+        "properties" : {
+          "service" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "protected" : {
+            "type" : "boolean"
+          },
+          "verbs" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "containers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ComposeContainer"
+            }
+          }
+        }
+      },
+      "ComposeUnits" : {
+        "type" : "object",
+        "properties" : {
+          "project" : {
+            "type" : "string"
+          },
+          "units" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ComposeUnit"
+            }
+          },
+          "unavailable" : {
+            "type" : "boolean"
           }
         }
       },
