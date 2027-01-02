@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+
+    <!--
+      540: the page editors' Disconnect switch on the admin console's GitHub page
+      (hugmesh-generator#1609). ONE row (id = 1): while disconnected is true the editors send
+      nothing to GitHub (ContentEditConnection). No row means connected. The token is never
+      stored here; it stays in the admin-bff-contentedit-token secret or the Docker lane's file.
+
+      The GRANT is gated on dbms=postgresql, as in 530. Additive; appended LAST.
+    -->
+    <changeSet id="540-content-editor-connection" author="hugmesh">
+        <comment>Whether the page editors are disconnected from GitHub.</comment>
+        <createTable tableName="content_editor_connection">
+            <column name="id" type="smallint">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="pk_content_editor_connection"/>
+            </column>
+            <column name="disconnected" type="boolean">
+                <constraints nullable="false"/>
+            </column>
+            <column name="changed_by" type="varchar(255)"/>
+            <column name="changed_at" type="timestamp with time zone" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql>ALTER TABLE content_editor_connection ADD CONSTRAINT ck_content_editor_connection_one CHECK (id = 1)</sql>
+    </changeSet>
+
+    <changeSet id="540-content-editor-connection-grant" author="hugmesh">
+        <preConditions onFail="MARK_RAN" onError="MARK_RAN">
+            <dbms type="postgresql"/>
+        </preConditions>
+        <comment>App role privileges (PG only).</comment>
+        <sql>GRANT SELECT, INSERT, UPDATE ON content_editor_connection TO adminbff_app</sql>
+        <rollback>
+            <sql>REVOKE SELECT, INSERT, UPDATE ON content_editor_connection FROM adminbff_app</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

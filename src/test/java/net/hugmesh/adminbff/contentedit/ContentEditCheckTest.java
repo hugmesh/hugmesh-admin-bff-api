@@ -30,6 +30,8 @@ class ContentEditCheckTest {
     private final Map<String, Object[]> answers = new HashMap<>();
     private final List<String> calls = new ArrayList<>();
     private boolean offline;
+    private final MemoryConnectionStore store = new MemoryConnectionStore();
+    private final ContentEditConnection connection = new ContentEditConnection(store);
 
     private ExchangeFunction host() {
         return (ClientRequest req) -> {
@@ -54,7 +56,7 @@ class ContentEditCheckTest {
                 : new GitHubContentAccess("https://api.example.test", GitHubToken.resolve("", ""));
         ContentEditService svc = new ContentEditService(writer, AppAttributeCatalog.load(m), m,
                 pages, "src/", settings, "domains/");
-        return new ContentEditCheck(writer, access, svc, m);
+        return new ContentEditCheck(writer, access, svc, connection, m);
     }
 
     private ContentEditCheck pr(String pages, String settings) {
@@ -184,5 +186,22 @@ class ContentEditCheckTest {
                         e -> assertThat(e.status().value()).isEqualTo(424))
                 .hasMessageContainingAll("HTTP 403", "o/a");
         assertThat(calls).allMatch(x -> x.startsWith(HttpMethod.GET.name()));
+    }
+
+    @Test
+    void whileDisconnectedNothingIsSentToGithubAndTheAnswerSaysWhoDisconnected() {
+        ok("o/pages");
+        ok("o/settings");
+        connection.disconnect("root").block();
+        Map<String, Object> out = pr("o/pages", "o/settings").check(null).block();
+        assertThat(out.get("ok")).isEqualTo(false);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> conn = (Map<String, Object>) out.get("connection");
+        assertThat(conn).containsEntry("disconnected", true).containsEntry("by", "root");
+        assertThat((String) repo(out, 0).get("problem")).contains("disconnected", "Reconnect");
+        assertThat(repo(out, 0)).containsEntry("checked", false).containsEntry("repo", "o/pages");
+        assertThat(calls).isEmpty();
+        connection.reconnect("root").block();
+        assertThat(pr("o/pages", "o/settings").check(null).block().get("ok")).isEqualTo(true);
     }
 }

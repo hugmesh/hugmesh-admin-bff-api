@@ -37,14 +37,67 @@ public class ContentEditCheck {
     private final RepoWriter writer;
     private final GitHubContentAccess access;
     private final ContentEditService service;
+    private final ContentEditConnection connection;
     private final ObjectMapper mapper;
 
     public ContentEditCheck(RepoWriter writer, GitHubContentAccess access, ContentEditService service,
-                            ObjectMapper mapper) {
+                            ContentEditConnection connection, ObjectMapper mapper) {
         this.writer = writer;
         this.access = access;
         this.service = service;
+        this.connection = connection;
         this.mapper = mapper;
+    }
+
+    /**
+     * Which repository {@code use} names for {@code domain}, or why GitHub is not asked about it:
+     * {@code problem} is "" when {@code repo} may be sent to GitHub. Shared with the proposed
+     * changes list ({@link ContentEditProposals}), so both say the same thing.
+     */
+    record Target(String use, String repo, String problem) {
+
+        boolean callable() {
+            return problem.isEmpty();
+        }
+    }
+
+    static Target target(String use, String template, String domain, String mode, GitHubContentAccess access,
+                         ContentEditConnection.State state) {
+        String t = template == null ? "" : template.strip();
+        if (t.isEmpty()) {
+            return new Target(use, "", "settings".equals(use)
+                    ? "No settings repository is set, so app settings cannot be proposed from the web."
+                    : "No pages repository is set.");
+        }
+        if (t.contains("{domain}") && domain == null) {
+            return new Target(use, t, "This repository is chosen per domain (" + t + "). Pick a domain to check it.");
+        }
+        String repo = domain == null ? t : t.replace("{domain}", domain.replace('.', '-'));
+        if (!REPO.matcher(repo).matches()) {
+            return new Target(use, repo, repo + " is not a GitHub repository name of the form owner/name.");
+        }
+        if (!"pull-request".equals(mode)) {
+            return new Target(use, repo, "local-folder".equals(mode)
+                    ? "This deployment writes the local folder, not GitHub, so no token is needed."
+                    : "Editing from the web is not set up on this deployment.");
+        }
+        if (state.disconnected()) {
+            return new Target(use, repo, ContentEditConnection.why(state));
+        }
+        if (access.client().isEmpty()) {
+            String p = access.tokenProblem();
+            return new Target(use, repo, "No access token is set" + (p.isEmpty() ? "." : ": " + p));
+        }
+        return new Target(use, repo, "");
+    }
+
+    /** Validate and normalise the optional {@code domain} parameter: null when not given. */
+    static String domainOrNull(String domain) {
+        if (domain == null || domain.isBlank()) {
+            return null;
+        }
+        ContentEditService.requireDomain(domain);
+        return domain;
     }
 
     /** One repository's answer. {@code push} is null when GitHub did not say. */
@@ -67,22 +120,20 @@ public class ContentEditCheck {
 
     /** The check for {@code domain} (needed when the pages repository is chosen per domain). */
     public Mono<Map<String, Object>> check(String domain) {
-        if (domain != null && !domain.isBlank()) {
-            ContentEditService.requireDomain(domain);
-        }
-        String d = domain == null || domain.isBlank() ? null : domain;
+        String d = domainOrNull(domain);
         List<String[]> targets = new ArrayList<>();
         targets.add(new String[] {"pages", service.pagesRepoTemplate()});
         targets.add(new String[] {"settings", service.settingsRepoTemplate()});
-        return Flux.fromIterable(targets)
-                .concatMap(t -> one(t[0], t[1], d))
+        return connection.state().flatMap(state -> Flux.fromIterable(targets)
+                .concatMap(t -> one(target(t[0], t[1], d, writer.mode(), access, state)))
                 .map(RepoCheck::toMap)
                 .collectList()
-                .map(repos -> summary(d, repos));
+                .map(repos -> summary(d, state, repos)));
     }
 
     /** The whole answer: the mode, the credential (never its value) and each repository. */
-    private Map<String, Object> summary(String domain, List<Map<String, Object>> repos) {
+    private Map<String, Object> summary(String domain, ContentEditConnection.State state,
+                                        List<Map<String, Object>> repos) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("mode", writer.mode());
         if (domain != null) {
@@ -93,40 +144,18 @@ public class ContentEditCheck {
         cred.put("source", access.origin().name().toLowerCase(Locale.ROOT));
         cred.put("problem", access.tokenProblem());
         out.put("credential", cred);
+        out.put("connection", state.toMap());
         out.put("repos", repos);
-        out.put("ok", "pull-request".equals(writer.mode()) && access.tokenPresent()
+        out.put("ok", "pull-request".equals(writer.mode()) && !state.disconnected() && access.tokenPresent()
                 && repos.stream().allMatch(r -> Boolean.TRUE.equals(r.get("ok"))));
         return out;
     }
 
-    private Mono<RepoCheck> one(String use, String template, String domain) {
-        String t = template == null ? "" : template.strip();
-        if (t.isEmpty()) {
-            return Mono.just(new RepoCheck(use, "", false, false, null, false,
-                    "settings".equals(use)
-                            ? "No settings repository is set, so app settings cannot be proposed from the web."
-                            : "No pages repository is set."));
-        }
-        if (t.contains("{domain}") && domain == null) {
-            return Mono.just(new RepoCheck(use, t, false, false, null, false,
-                    "This repository is chosen per domain (" + t + "). Pick a domain to check it."));
-        }
-        String repo = domain == null ? t : t.replace("{domain}", domain.replace('.', '-'));
-        if (!REPO.matcher(repo).matches()) {
-            return Mono.just(new RepoCheck(use, repo, false, false, null, false,
-                    repo + " is not a GitHub repository name of the form owner/name."));
-        }
-        String mode = writer.mode();
-        if (!"pull-request".equals(mode)) {
-            return Mono.just(new RepoCheck(use, repo, false, false, null, false,
-                    "local-folder".equals(mode)
-                            ? "This deployment writes the local folder, not GitHub, so no token is needed."
-                            : "Editing from the web is not set up on this deployment."));
-        }
-        if (access.client().isEmpty()) {
-            String p = access.tokenProblem();
-            return Mono.just(new RepoCheck(use, repo, false, false, null, false,
-                    "No access token is set" + (p.isEmpty() ? "." : ": " + p)));
+    private Mono<RepoCheck> one(Target target) {
+        String use = target.use();
+        String repo = target.repo();
+        if (!target.callable()) {
+            return Mono.just(new RepoCheck(use, repo, false, false, null, false, target.problem()));
         }
         WebClient http = access.client().get();
         return http.get().uri("/repos/" + repo).retrieve().bodyToMono(String.class)

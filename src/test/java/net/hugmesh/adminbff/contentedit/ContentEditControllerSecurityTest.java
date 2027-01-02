@@ -27,8 +27,9 @@ class ContentEditControllerSecurityTest {
     void everyRouteRequiresSuperadmin() {
         List<Method> routes = Arrays.stream(ContentEditController.class.getDeclaredMethods())
                 .filter(ContentEditControllerSecurityTest::isRoute).toList();
-        // pages, shell options and app attributes, each get and put, and the token check (#1609)
-        assertThat(routes).hasSize(7);
+        // pages, shell options and app attributes, each get and put, the token check, the proposed
+        // changes list, and disconnect and reconnect (#1609)
+        assertThat(routes).hasSize(10);
         for (Method m : routes) {
             PreAuthorize pa = m.getAnnotation(PreAuthorize.class);
             assertThat(pa).as(m.getName() + " must be guarded").isNotNull();

@@ -793,4 +793,7 @@
     <!-- 530: node-reported interfaces and probes, and the append-only history behind the
          Network page's time window (hugmesh-generator#1575). Telemetry only. Additive; appended LAST. -->
     <include file="db/changelog/530-network-history.xml"/>
+    <!-- 540: the page editors' Disconnect switch on the GitHub page (hugmesh-generator#1609).
+         One row; never the token. Additive; appended LAST. -->
+    <include file="db/changelog/540-content-editor-connection.xml"/>
 </databaseChangeLog>
